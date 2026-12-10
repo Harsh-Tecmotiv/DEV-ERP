@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { tasksApi } from "@/lib/api";
+import { tasksApi, usersApi } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Card,
   CardContent,
@@ -18,6 +19,7 @@ import {
   AlertCircle,
   LayoutGrid,
   List,
+  Plus,
 } from "lucide-react";
 
 const PAGE_SIZE = 20;
@@ -37,6 +39,7 @@ function statusBadge(status: string) {
 }
 
 export default function TasksPage() {
+  const { user } = useAuth();
   const [tasks, setTasks] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -46,6 +49,25 @@ export default function TasksPage() {
   const [movingId, setMovingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Create task modal state
+  const [createOpen, setCreateOpen] = useState(false);
+  const [assignees, setAssignees] = useState<any[]>([]);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDesc, setTaskDesc] = useState("");
+  const [taskPriority, setTaskPriority] = useState("MEDIUM");
+  const [taskDueDate, setTaskDueDate] = useState("");
+  const [taskAssigneeId, setTaskAssigneeId] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  // Block task modal state
+  const [blockingTaskId, setBlockingTaskId] = useState<string | null>(null);
+  const [blockReason, setBlockReason] = useState("");
+  const [blockedByPerson, setBlockedByPerson] = useState("");
+  const [blockDescription, setBlockDescription] = useState("");
+  const [blocking, setBlocking] = useState(false);
+  const [blockError, setBlockError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,11 +92,88 @@ export default function TasksPage() {
     void load();
   }, [load]);
 
+  const openCreateModal = async () => {
+    setTaskTitle("");
+    setTaskDesc("");
+    setTaskPriority("MEDIUM");
+    setTaskDueDate("");
+    setTaskAssigneeId(user?.id ?? "");
+    setCreateError(null);
+    setCreateOpen(true);
+    try {
+      const res = await usersApi.list({ isActive: true, limit: 100 });
+      setAssignees(res.users || []);
+      if (!taskAssigneeId && res.users?.length > 0) {
+        setTaskAssigneeId(user?.role === "EMPLOYEE" ? user.id : res.users[0].id);
+      }
+    } catch {
+      setAssignees(user ? [user] : []);
+    }
+  };
+
+  const handleCreateTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    setCreateError(null);
+    try {
+      await tasksApi.create({
+        title: taskTitle.trim(),
+        description: taskDesc.trim() || undefined,
+        priority: taskPriority,
+        dueDate: taskDueDate ? new Date(taskDueDate).toISOString() : null,
+        assigneeId: taskAssigneeId || user?.id || "",
+      });
+      setCreateOpen(false);
+      await load();
+    } catch (err: any) {
+      setCreateError(err?.message || "Failed to create task");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleConfirmBlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!blockingTaskId) return;
+    setBlocking(true);
+    setBlockError(null);
+    try {
+      await tasksApi.block(blockingTaskId, {
+        reason: blockReason.trim(),
+        blockedByPerson: blockedByPerson.trim(),
+        description: blockDescription.trim() || undefined,
+      });
+      setBlockingTaskId(null);
+      await load();
+    } catch (err: any) {
+      setBlockError(err?.message || "Failed to block task");
+    } finally {
+      setBlocking(false);
+    }
+  };
+
   const moveTask = async (taskId: string, newStatus: string) => {
+    if (newStatus === "BLOCKED") {
+      setBlockingTaskId(taskId);
+      setBlockReason("");
+      setBlockedByPerson("");
+      setBlockDescription("");
+      setBlockError(null);
+      return;
+    }
+
+    const currentTask = tasks.find((t) => t.id === taskId);
     setMovingId(taskId);
     setError(null);
     try {
-      await tasksApi.updateStatus(taskId, newStatus);
+      if (currentTask?.status === "BLOCKED") {
+        await tasksApi.resolveBlocker(taskId);
+        if (newStatus !== "TODO") {
+          await tasksApi.updateStatus(taskId, newStatus);
+        }
+      } else {
+        await tasksApi.updateStatus(taskId, newStatus);
+      }
       await load();
     } catch (err: any) {
       setError(err?.message || "Could not move the task");
@@ -94,7 +193,11 @@ export default function TasksPage() {
             Tasks you can see, based on your role.
           </p>
         </div>
-        <div className="flex rounded-lg border border-line bg-white p-1">
+        <div className="flex items-center gap-2">
+          <Button onClick={() => void openCreateModal()}>
+            <Plus className="mr-1.5 h-4 w-4" /> New task
+          </Button>
+          <div className="flex rounded-lg border border-line bg-white p-1">
           <button
             type="button"
             onClick={() => setView("board")}
@@ -117,6 +220,7 @@ export default function TasksPage() {
           >
             <List className="h-4 w-4" /> Table
           </button>
+        </div>
         </div>
       </div>
 
@@ -284,6 +388,188 @@ export default function TasksPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Create Task Modal */}
+      {createOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          onClick={() => !creating && setCreateOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-semibold text-slate-900">Create Task</h2>
+            <form onSubmit={handleCreateTask} className="mt-4 space-y-4">
+              {createError ? (
+                <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">
+                  {createError}
+                </div>
+              ) : null}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={taskTitle}
+                  onChange={(e) => setTaskTitle(e.target.value)}
+                  placeholder="Implement API endpoint"
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Description (optional)
+                </label>
+                <textarea
+                  rows={3}
+                  value={taskDesc}
+                  onChange={(e) => setTaskDesc(e.target.value)}
+                  placeholder="Details and acceptance criteria"
+                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Priority
+                  </label>
+                  <select
+                    value={taskPriority}
+                    onChange={(e) => setTaskPriority(e.target.value)}
+                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  >
+                    <option value="LOW">Low</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="HIGH">High</option>
+                    <option value="CRITICAL">Critical</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Due Date
+                  </label>
+                  <input
+                    type="date"
+                    value={taskDueDate}
+                    onChange={(e) => setTaskDueDate(e.target.value)}
+                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Assignee
+                </label>
+                <select
+                  value={taskAssigneeId}
+                  onChange={(e) => setTaskAssigneeId(e.target.value)}
+                  disabled={user?.role === "EMPLOYEE"}
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-100"
+                >
+                  {assignees.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.email} ({a.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={creating}
+                  onClick={() => setCreateOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={creating}>
+                  {creating ? "Creating..." : "Create task"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Block Task Modal */}
+      {blockingTaskId ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          onClick={() => !blocking && setBlockingTaskId(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-semibold text-slate-900">
+              Mark Task as Blocked
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Provide the dependency details so your manager is notified.
+            </p>
+            <form onSubmit={handleConfirmBlock} className="mt-4 space-y-4">
+              {blockError ? (
+                <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">
+                  {blockError}
+                </div>
+              ) : null}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Reason for blocking
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={blockReason}
+                  onChange={(e) => setBlockReason(e.target.value)}
+                  placeholder="Waiting for API schema approval"
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Blocked by person / team
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={blockedByPerson}
+                  onChange={(e) => setBlockedByPerson(e.target.value)}
+                  placeholder="Backend Team / Jane Doe"
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Additional explanation (optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={blockDescription}
+                  onChange={(e) => setBlockDescription(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={blocking}
+                  onClick={() => setBlockingTaskId(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={blocking}>
+                  {blocking ? "Blocking..." : "Confirm block"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

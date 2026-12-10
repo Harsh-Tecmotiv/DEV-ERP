@@ -155,6 +155,7 @@ export const inviteUserSchema = z.object({
     errorMap: () => ({ message: "Role must be Sub-Admin or Employee" }),
   }),
   department: z.string().optional(),
+  reportingManagerId: z.string().uuid("Invalid reporting manager").optional(),
 });
 
 export const updateUserSchema = z.object({

@@ -66,7 +66,7 @@ export class TasksController {
   @Get(":id/activities")
   @Auth(Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE)
   async getActivities(@Param("id") id: string, @CurrentUser() user: any) {
-    return this.tasksService.getActivities(id);
+    return this.tasksService.getActivities(id, user);
   }
 
   @Post()

@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationService } from "../notifications/notification.service";
+import { assertTaskAccess, TaskAccessUser } from "./task-access.helper";
 import { Role, NotificationCategory } from "@erp/shared";
 
 interface CurrentUser {
@@ -83,7 +84,14 @@ export class TaskCommentService {
     return comment;
   }
 
-  async getComments(taskId: string, params?: { page?: number; limit?: number }) {
+  async getComments(
+    taskId: string,
+    params?: { page?: number; limit?: number },
+    currentUser?: TaskAccessUser,
+  ) {
+    if (currentUser) {
+      await assertTaskAccess(this.prisma, taskId, currentUser);
+    }
     const page = params?.page ?? 1;
     const limit = params?.limit ?? 20;
 

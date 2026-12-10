@@ -37,28 +37,36 @@ export class UsersService {
     const where: any = {};
 
     // Apply organizational scope based on role
-    if (currentUser.role === Role.SUB_ADMIN) {
-      // Sub-Admin can only see their own team + themselves
-      where.OR = [
-        { subAdminId: currentUser.id } as any, // EmployeeProfile.subAdminId (handled via relation below)
-        { id: currentUser.id },
-        { reportingManagerId: currentUser.id } as any, // direct reports
-      ];
-      // Actually need to join EmployeeProfile for subAdminId filtering
-    } else if (currentUser.role === Role.EMPLOYEE) {
+    const scopeOr =
+      currentUser.role === Role.SUB_ADMIN
+        ? [
+            { id: currentUser.id },
+            { employeeProfile: { is: { subAdminId: currentUser.id } } },
+            { employeeProfile: { is: { reportingManagerId: currentUser.id } } },
+          ]
+        : null;
+
+    if (currentUser.role === Role.EMPLOYEE) {
       where.id = currentUser.id;
     }
-    // Admin sees all (no restriction)
 
     if (filters.role) where.role = filters.role;
     if (filters.isActive !== undefined) where.isActive = filters.isActive;
 
-    if (filters.search) {
-      where.OR = [
-        { email: { contains: filters.search, mode: "insensitive" } },
-        { employeeProfile: { employeeId: { contains: filters.search, mode: "insensitive" } } },
-        { employeeProfile: { department: { contains: filters.search, mode: "insensitive" } } },
-      ];
+    const searchOr = filters.search
+      ? [
+          { email: { contains: filters.search, mode: "insensitive" } },
+          { employeeProfile: { is: { employeeId: { contains: filters.search, mode: "insensitive" } } } },
+          { employeeProfile: { is: { department: { contains: filters.search, mode: "insensitive" } } } },
+        ]
+      : null;
+
+    if (scopeOr && searchOr) {
+      where.AND = [{ OR: scopeOr }, { OR: searchOr }];
+    } else if (scopeOr) {
+      where.OR = scopeOr;
+    } else if (searchOr) {
+      where.OR = searchOr;
     }
 
     const [users, total] = await this.prisma.$transaction([
@@ -147,9 +155,15 @@ export class UsersService {
     if (data.role !== undefined) updateData.role = data.role;
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
 
-    // Handle manager reassignment within transaction
-    if (data.reportingManagerId !== undefined || data.subAdminId !== undefined) {
-      this.validateManagerAssignment(currentUser, user, data.reportingManagerId, data.subAdminId);
+    // Handle manager reassignment or department update within transaction
+    if (
+      data.reportingManagerId !== undefined ||
+      data.subAdminId !== undefined ||
+      data.department !== undefined
+    ) {
+      if (data.reportingManagerId !== undefined || data.subAdminId !== undefined) {
+        this.validateManagerAssignment(currentUser, user, data.reportingManagerId, data.subAdminId);
+      }
 
       const result = await this.prisma.$transaction(async (tx) => {
         const updatedUser = await tx.user.update({
@@ -161,8 +175,15 @@ export class UsersService {
           await tx.employeeProfile.update({
             where: { userId: id },
             data: {
-              reportingManagerId: data.reportingManagerId ?? user.employeeProfile.reportingManagerId,
-              subAdminId: data.subAdminId ?? user.employeeProfile.subAdminId,
+              ...(data.reportingManagerId !== undefined && {
+                reportingManagerId: data.reportingManagerId,
+              }),
+              ...(data.subAdminId !== undefined && {
+                subAdminId: data.subAdminId,
+              }),
+              ...(data.department !== undefined && {
+                department: data.department,
+              }),
             },
           });
         } else {
@@ -170,7 +191,7 @@ export class UsersService {
             data: {
               userId: id,
               employeeId: this.generateEmployeeId(),
-              department: undefined,
+              department: data.department ?? undefined,
               reportingManagerId: data.reportingManagerId ?? invitedManagerId(currentUser, user),
               subAdminId: data.subAdminId ?? null,
             },

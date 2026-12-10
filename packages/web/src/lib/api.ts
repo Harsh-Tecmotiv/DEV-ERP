@@ -207,6 +207,20 @@ export const tasksApi = {
       body: JSON.stringify({ status }),
     }),
 
+  block: (
+    id: string,
+    data: { reason: string; blockedByPerson: string; description?: string },
+  ) =>
+    request<any>(`${API_BASE}/tasks/${id}/block`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  resolveBlocker: (id: string) =>
+    request<any>(`${API_BASE}/tasks/${id}/resolve-blocker`, {
+      method: "PATCH",
+    }),
+
   remove: (id: string) =>
     request<{ task: any }>(`${API_BASE}/tasks/${id}`, {
       method: "DELETE",

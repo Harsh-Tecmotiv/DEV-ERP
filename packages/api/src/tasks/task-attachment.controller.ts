@@ -41,8 +41,8 @@ export class TaskAttachmentController {
 
   @Get(":id/attachments")
   @Auth(Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE)
-  async listAttachments(@Param("id") id: string) {
-    return this.taskAttachmentService.listAttachments(id);
+  async listAttachments(@Param("id") id: string, @CurrentUser() user: any) {
+    return this.taskAttachmentService.listAttachments(id, user);
   }
 
   @Delete("attachments/:id")

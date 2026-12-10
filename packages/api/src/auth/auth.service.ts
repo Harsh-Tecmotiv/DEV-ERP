@@ -5,8 +5,10 @@ import {
   ForbiddenException,
   ConflictException,
   Logger,
+  Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { EmailService } from "../notifications/email.service";
 import * as argon2 from "argon2";
 import { Role } from "@erp/shared";
 
@@ -21,7 +23,10 @@ export interface InviteUserData {
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly emailService?: EmailService,
+  ) {}
 
   async login(email: string, password: string) {
     const user = await this.prisma.user.findUnique({ where: { email } });
@@ -104,12 +109,22 @@ export class AuthService {
       data: { token, userId: user.id, expiresAt },
     });
 
-    // In development, log the token to console (no SMTP configured)
-    if (process.env.NODE_ENV !== "production") {
+    const appUrl = process.env.APP_URL ?? "http://localhost:5173";
+    const resetLink = `${appUrl}/reset-password?token=${token}`;
+
+    if (this.emailService) {
+      await this.emailService
+        .sendNotification(
+          email,
+          "ERP Personnel — Password Reset",
+          `A password reset was requested for your account.\n\nReset link: ${resetLink}\n\nThis link expires in 15 minutes.`,
+        )
+        .catch((err) => {
+          this.logger.warn(`Failed to send password reset email to ${email}: ${err?.message ?? err}`);
+        });
+    } else if (process.env.NODE_ENV !== "production") {
       this.logger.log(`Password reset token for ${email}: ${token}`);
     }
-
-    // TODO: Send email via SMTP in production
   }
 
   async resetPassword(token: string, newPassword: string) {
@@ -169,16 +184,20 @@ export class AuthService {
     const passwordHash = await argon2.hash(defaultPassword);
 
     // Determine reporting manager and sub-admin assignment
-    let reportingManagerId: string;
+    let reportingManagerId: string = invitedById;
     let subAdminId: string | null = null;
 
-    if (data.role === Role.SUB_ADMIN) {
-      // Sub-Admin reports to an Admin
-      reportingManagerId = data.reportingManagerId || invitedById;
-    } else {
-      // Employee: assign to Sub-Admin if provided, otherwise directly to Admin
-      reportingManagerId = data.reportingManagerId || invitedById;
-      subAdminId = data.reportingManagerId ? data.reportingManagerId : null;
+    if (data.reportingManagerId) {
+      const manager = await this.prisma.user.findUnique({
+        where: { id: data.reportingManagerId },
+        select: { id: true, role: true },
+      });
+      if (manager) {
+        reportingManagerId = manager.id;
+        if (data.role === Role.EMPLOYEE && manager.role === Role.SUB_ADMIN) {
+          subAdminId = manager.id;
+        }
+      }
     }
 
     const user = await this.prisma.$transaction(async (tx) => {
@@ -205,8 +224,18 @@ export class AuthService {
       return createdUser;
     });
 
-    // In development, log temporary password
-    if (process.env.NODE_ENV !== "production") {
+    if (this.emailService) {
+      const appUrl = process.env.APP_URL ?? "http://localhost:5173";
+      await this.emailService
+        .sendNotification(
+          data.email,
+          "ERP Personnel — Account Created",
+          `Your ERP Personnel account has been created.\n\nLogin URL: ${appUrl}/login\nEmail: ${data.email}\nTemporary Password: ${defaultPassword}\n\nPlease change your password after logging in.`,
+        )
+        .catch((err) => {
+          this.logger.warn(`Failed to send invite email to ${data.email}: ${err?.message ?? err}`);
+        });
+    } else if (process.env.NODE_ENV !== "production") {
       this.logger.log(`Temporary password for ${data.email}: ${defaultPassword}`);
     }
 

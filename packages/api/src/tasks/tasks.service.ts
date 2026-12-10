@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationService } from "../notifications/notification.service";
+import { assertTaskAccess } from "./task-access.helper";
 import {
   TaskStatus,
   TaskPriority,
@@ -64,13 +65,6 @@ interface UpdateStatusInput {
   status: TaskStatus;
 }
 
-let taskCounter = 0;
-
-function generateTaskIdentifier(): string {
-  taskCounter += 1;
-  return `TASK-${String(taskCounter).padStart(4, "0")}`;
-}
-
 /** Task dates are day-level: store them as local midnight, like daily reports. */
 function toLocalMidnight(value?: string | null): Date | null {
   if (!value) return null;
@@ -91,16 +85,29 @@ export class TasksService {
 
     // Organizational scope
     if (currentUser.role === Role.SUB_ADMIN) {
+      const teamMembers = await this.prisma.employeeProfile.findMany({
+        where: {
+          OR: [
+            { subAdminId: currentUser.id },
+            { reportingManagerId: currentUser.id },
+          ],
+        },
+        select: { userId: true },
+      });
+      const allowedIds = new Set<string>([
+        currentUser.id,
+        ...teamMembers.map((p) => p.userId),
+      ]);
+
       if (filters.assigneeIds && filters.assigneeIds.length > 0) {
-        where.assigneeId = { in: filters.assigneeIds };
+        const scoped = filters.assigneeIds.filter((id) => allowedIds.has(id));
+        where.assigneeId = { in: scoped };
+      } else if (filters.assigneeId) {
+        where.assigneeId = allowedIds.has(filters.assigneeId)
+          ? filters.assigneeId
+          : { in: [] };
       } else {
-        // Default: only team members' tasks
-        const teamMembers = await this.prisma.employeeProfile.findMany({
-          where: { subAdminId: currentUser.id },
-          select: { userId: true },
-        });
-        const teamUserIds = teamMembers.map((p) => p.userId);
-        where.assigneeId = { in: teamUserIds };
+        where.assigneeId = { in: [...allowedIds] };
       }
     } else if (currentUser.role === Role.EMPLOYEE) {
       where.assigneeId = currentUser.id;
@@ -169,12 +176,27 @@ export class TasksService {
     return task;
   }
 
+  private fallbackCounter = 0;
+
+  private async nextTaskIdentifier(): Promise<string> {
+    const latest = await this.prisma.task.findFirst?.({
+      where: { taskIdentifier: { startsWith: "TASK-" } },
+      orderBy: { taskIdentifier: "desc" },
+      select: { taskIdentifier: true },
+    });
+    const match = /^TASK-(\d+)$/.exec(latest?.taskIdentifier ?? "");
+    const dbNum = match ? Number(match[1]) : 0;
+    const nextNum = Math.max(dbNum, this.fallbackCounter) + 1;
+    this.fallbackCounter = nextNum;
+    return `TASK-${String(nextNum).padStart(4, "0")}`;
+  }
+
   async create(data: CreateTaskInput, currentUser: CurrentUser) {
     await this.validateAssignee(data.assigneeId, currentUser);
 
     const created = await this.prisma.task.create({
       data: {
-        taskIdentifier: generateTaskIdentifier(),
+        taskIdentifier: await this.nextTaskIdentifier(),
         title: data.title,
         description: data.description,
         status: data.status ?? TaskStatus.TODO,
@@ -199,7 +221,7 @@ export class TasksService {
 
     const created = await this.prisma.task.create({
       data: {
-        taskIdentifier: generateTaskIdentifier(),
+        taskIdentifier: await this.nextTaskIdentifier(),
         title: data.title,
         description: data.description,
         status: data.status ?? TaskStatus.TODO,
@@ -311,6 +333,12 @@ export class TasksService {
   }
 
   async updateStatus(id: string, status: TaskStatus, currentUser: CurrentUser) {
+    if (status === TaskStatus.BLOCKED) {
+      throw new BadRequestException(
+        "Blocking a task requires a reason and blockedByPerson via /tasks/:id/block",
+      );
+    }
+
     const task = await this.prisma.task.findUnique({ where: { id } });
 
     if (!task) {
@@ -380,7 +408,8 @@ export class TasksService {
     return this.prisma.task.delete({ where: { id } });
   }
 
-  async getActivities(taskId: string) {
+  async getActivities(taskId: string, currentUser: CurrentUser) {
+    await assertTaskAccess(this.prisma, taskId, currentUser);
     return this.prisma.taskActivity.findMany({
       where: { taskId },
       orderBy: { createdAt: "desc" },
@@ -521,24 +550,6 @@ export class TasksService {
   }
 
   private async checkTaskAccess(currentUser: CurrentUser, task: any) {
-    // Admin can access any task
-    if (currentUser.role === Role.ADMIN) return;
-
-    if (task.assigneeId === currentUser.id) return;
-    if (task.createdById === currentUser.id) return;
-
-    // Sub-Admin can access tasks of their team members. The profile is not
-    // always included on the task, so fall back to a lookup.
-    if (currentUser.role === Role.SUB_ADMIN) {
-      const profile =
-        task.assignee?.employeeProfile ??
-        (await this.prisma.employeeProfile.findUnique({
-          where: { userId: task.assigneeId },
-        }));
-      if (profile?.subAdminId === currentUser.id) return;
-      if (profile?.reportingManagerId === currentUser.id) return;
-    }
-
-    throw new ForbiddenException("You cannot access this task");
+    await assertTaskAccess(this.prisma, task, currentUser);
   }
 }

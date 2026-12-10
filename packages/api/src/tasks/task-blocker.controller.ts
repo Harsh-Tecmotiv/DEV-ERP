@@ -51,6 +51,6 @@ export class TaskBlockerController {
   @Get(":id/blocker-history")
   @Auth(Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE)
   async blockerHistory(@Param("id") id: string, @CurrentUser() user: any) {
-    return this.taskBlockerService.getBlockerHistory(id);
+    return this.taskBlockerService.getBlockerHistory(id, user);
   }
 }

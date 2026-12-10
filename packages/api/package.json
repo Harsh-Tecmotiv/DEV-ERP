@@ -12,7 +12,7 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/node_modules/.bin/jest --runInBand",
-    "lint": "eslint 'src/**/*.ts' --fix"
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
     "@erp/shared": "0.1.0",

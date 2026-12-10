@@ -38,8 +38,8 @@ export class TaskCommentController {
 
   @Get(":id/comments")
   @Auth(Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE)
-  async listComments(@Param("id") id: string) {
-    return this.taskCommentService.getComments(id);
+  async listComments(@Param("id") id: string, @CurrentUser() user: any) {
+    return this.taskCommentService.getComments(id, undefined, user);
   }
 
   @Delete("comments/:id")

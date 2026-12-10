@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationService } from "../notifications/notification.service";
+import { assertTaskAccess, TaskAccessUser } from "./task-access.helper";
 import { Role, NotificationCategory } from "@erp/shared";
 
 interface CurrentUser {
@@ -217,7 +218,10 @@ export class TaskBlockerService {
     return updatedTask;
   }
 
-  async getBlockerHistory(taskId: string) {
+  async getBlockerHistory(taskId: string, currentUser?: TaskAccessUser) {
+    if (currentUser) {
+      await assertTaskAccess(this.prisma, taskId, currentUser);
+    }
     return this.prisma.taskBlocker.findMany({
       where: { taskId },
       orderBy: { blockedDate: "desc" },

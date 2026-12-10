@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { assertTaskAccess, TaskAccessUser } from "./task-access.helper";
 import { Role } from "@erp/shared";
 
 interface CurrentUser {
@@ -73,7 +74,10 @@ export class TaskAttachmentService {
     return attachment;
   }
 
-  async listAttachments(taskId: string) {
+  async listAttachments(taskId: string, currentUser?: TaskAccessUser) {
+    if (currentUser) {
+      await assertTaskAccess(this.prisma, taskId, currentUser);
+    }
     const attachments = await this.prisma.taskAttachment.findMany({
       where: { taskId },
       orderBy: { uploadedAt: "desc" },

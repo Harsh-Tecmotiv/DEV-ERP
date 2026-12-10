@@ -11,7 +11,7 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "./guards/auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
-import { Role } from "@erp/shared";
+import { Role, inviteUserSchema } from "@erp/shared";
 import { AuthService } from "./auth.service";
 import { LoginDto } from "./dto/login.dto";
 import { ChangePasswordDto } from "./dto/change-password.dto";
@@ -106,7 +106,8 @@ export class AuthController {
   @Post("invite")
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(AuthGuard, new RolesGuard([Role.ADMIN]))
-  async invite(@Body() dto: any, @CurrentUser() user: any) {
+  async invite(@Body() body: any, @CurrentUser() user: any) {
+    const dto = inviteUserSchema.parse(body);
     const invited = await this.authService.inviteUser(dto, user.id);
     return { success: true, data: invited };
   }

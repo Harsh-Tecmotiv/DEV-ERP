@@ -55,11 +55,12 @@ describe("TasksService", () => {
     });
 
     it("Sub-Admin sees only tasks of their team members", async () => {
+      prisma.employeeProfile.findMany.mockResolvedValue([{ userId: "emp-1" }]);
       prisma.task.findMany.mockResolvedValue([task]);
       prisma.task.count.mockResolvedValue(1);
 
       const result = await service.findAll(subAdmin, {
-        assigneeIds: ["emp-1"],
+        assigneeIds: ["emp-1", "outsider-1"],
       });
 
       expect(prisma.task.findMany).toHaveBeenCalledWith(
