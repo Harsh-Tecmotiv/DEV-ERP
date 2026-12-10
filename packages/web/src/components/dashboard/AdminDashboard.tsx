@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { dashboardApi } from "@/lib/api";
 import { Breadcrumb } from "@/components/dashboard/Breadcrumb";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 
 export default function AdminDashboard() {
+  const navigate = useNavigate();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,9 +62,15 @@ export default function AdminDashboard() {
             Organization-wide overview of employees, tasks, and daily reports.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm">
-            Export report
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => navigate("/tasks")}>
+            Manage Tasks
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => navigate("/users")}>
+            Manage Users
+          </Button>
+          <Button size="sm" onClick={() => navigate("/reports")}>
+            Reports & Exports
           </Button>
         </div>
       </div>
@@ -77,6 +85,7 @@ export default function AdminDashboard() {
           Icon={Users}
           trend="neutral"
           color="blue"
+          to="/users"
         />
         <StatCard
           title="Sub-Admins"
@@ -84,20 +93,21 @@ export default function AdminDashboard() {
           Icon={ShieldAlert}
           trend="neutral"
           color="blue"
+          to="/users"
         />
         <StatCard
           title="Active Employees"
           value={data.activeEmployees}
           Icon={CheckCircle2}
-          delta="+12% vs last month"
-          deltaLabel="growth"
-          trend="up"
+          trend="neutral"
           color="green"
+          to="/users"
         />
         <StatCard
           title="Pending Tasks"
           value={data.pendingTasks}
           Icon={Clock}
+          to="/tasks"
           trend="neutral"
           color="amber"
         />

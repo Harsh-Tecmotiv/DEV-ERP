@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNotifications } from "@/contexts/NotificationsContext";
 import {
   X,
   LogOut,
@@ -67,6 +68,7 @@ interface SidebarProps {
 
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const { user, logout } = useAuth();
+  const { unreadCount } = useNotifications();
   const location = useLocation();
 
   const groups = NAV_GROUPS.map((group) => ({
@@ -147,7 +149,12 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                               : "text-white/40 group-hover:text-white/70"
                           }`}
                         />
-                        {item.label}
+                        <span className="flex-1">{item.label}</span>
+                        {item.href === "/notifications" && unreadCount > 0 ? (
+                          <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+                            {unreadCount > 99 ? "99+" : unreadCount}
+                          </span>
+                        ) : null}
                       </Link>
                     </li>
                   );

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Link } from "react-router-dom";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,6 +16,7 @@ interface StatCardProps {
   Icon: React.ElementType;
   trend?: "up" | "down" | "neutral";
   color?: "blue" | "green" | "red" | "amber";
+  to?: string;
 }
 
 export function StatCard({
@@ -25,6 +27,7 @@ export function StatCard({
   Icon,
   trend = "neutral",
   color = "blue",
+  to,
 }: StatCardProps) {
   const colorClasses: Record<string, string> = {
     blue: "bg-blue-50 text-blue-600 border-blue-200",
@@ -46,8 +49,14 @@ export function StatCard({
   };
   const TrendIcon = trendIcon[trend];
 
-  return (
-    <Card className="p-5">
+  const card = (
+    <Card
+      className={`p-5 ${
+        to
+          ? "transition-all hover:border-primary-300 hover:shadow-md cursor-pointer"
+          : ""
+      }`}
+    >
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <div>
@@ -67,6 +76,14 @@ export function StatCard({
         )}
       </div>
     </Card>
+  );
+
+  return to ? (
+    <Link to={to} className="block focus:outline-none">
+      {card}
+    </Link>
+  ) : (
+    card
   );
 }
 

@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { dashboardApi } from "@/lib/api";
 import { Breadcrumb } from "@/components/dashboard/Breadcrumb";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   BarChart,
   Bar,
@@ -23,6 +25,7 @@ import {
 } from "lucide-react";
 
 export default function SubAdminDashboard() {
+  const navigate = useNavigate();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +70,17 @@ export default function SubAdminDashboard() {
             Overview of your assigned employees&rsquo; tasks and daily reports.
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => navigate("/tasks")}>
+            Team Tasks
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => navigate("/calendar")}>
+            Calendar
+          </Button>
+          <Button size="sm" onClick={() => navigate("/daily-reports/manager")}>
+            Review Reports
+          </Button>
+        </div>
       </div>
 
       <Breadcrumb />
@@ -78,6 +92,7 @@ export default function SubAdminDashboard() {
           value={data.assignedEmployeeCount}
           Icon={Users}
           trend="neutral"
+          to="/team"
           color="blue"
         />
         <StatCard

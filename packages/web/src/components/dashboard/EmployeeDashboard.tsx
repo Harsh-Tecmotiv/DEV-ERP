@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { dashboardApi } from "@/lib/api";
 import { Breadcrumb } from "@/components/dashboard/Breadcrumb";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { LayoutDashboard, Clock, CheckCircle2, AlertCircle, FileText, Bell } from "lucide-react";
 
 export default function EmployeeDashboard() {
+  const navigate = useNavigate();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,8 +48,14 @@ export default function EmployeeDashboard() {
             Your assigned tasks, daily reports, and upcoming deadlines.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="default" size="sm">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => navigate("/tasks")}>
+            My Tasks
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => navigate("/calendar")}>
+            Calendar
+          </Button>
+          <Button variant="default" size="sm" onClick={() => navigate("/daily-report")}>
             Submit Daily Report
           </Button>
         </div>
@@ -63,6 +71,7 @@ export default function EmployeeDashboard() {
           Icon={LayoutDashboard}
           trend="neutral"
           color="blue"
+          to="/tasks"
         />
         <StatCard
           title="Today&rsquo;s Priorities"
@@ -70,6 +79,7 @@ export default function EmployeeDashboard() {
           Icon={Clock}
           trend="neutral"
           color="amber"
+          to="/tasks"
         />
         <StatCard
           title="Pending Tasks"
@@ -77,6 +87,7 @@ export default function EmployeeDashboard() {
           Icon={Clock}
           trend="neutral"
           color="amber"
+          to="/tasks"
         />
         <StatCard
           title="Completed Tasks"

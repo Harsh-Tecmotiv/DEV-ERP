@@ -1,4 +1,5 @@
-import { LogOut, Menu } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { CalendarDays, CheckSquare, FileText, LogOut, Menu } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { NotificationsBell } from "@/components/notifications/NotificationsBell";
 
@@ -8,6 +9,13 @@ interface TopNavProps {
 
 export function TopNav({ onMenuClick }: TopNavProps) {
   const { user, logout } = useAuth();
+  const location = useLocation();
+
+  const quickLinks = [
+    { to: "/tasks", label: "Tasks", icon: CheckSquare },
+    { to: "/calendar", label: "Calendar", icon: CalendarDays },
+    { to: "/daily-report", label: "Daily Report", icon: FileText },
+  ];
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-paper/85 px-4 backdrop-blur-md md:px-8">
@@ -27,7 +35,27 @@ export function TopNav({ onMenuClick }: TopNavProps) {
         </p>
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1.5">
+        <nav className="mr-2 hidden items-center gap-1 lg:flex">
+          {quickLinks.map((item) => {
+            const Icon = item.icon;
+            const active = location.pathname.startsWith(item.to);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  active
+                    ? "bg-primary-50 text-primary-700"
+                    : "text-ink-500 hover:bg-ink/5 hover:text-ink"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
         <NotificationsBell />
         <span className="mx-1 hidden h-5 w-px bg-line md:block" />
         <div className="hidden items-center gap-2.5 md:flex">
