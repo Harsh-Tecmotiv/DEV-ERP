@@ -277,44 +277,22 @@ export default function CalendarPage() {
               </Button>
             </div>
           ) : view === "month" ? (
-            <>
-              <div className="hidden md:block">
-                <CalendarMonth
-                  anchor={anchor}
-                  entries={entries}
-                  onSelect={(entry) => void handleSelectEntry(entry)}
-                  onAddEvent={openNewEvent}
-                  onSelectDay={(day) => {
-                    setAnchor(day);
-                    setView("day");
-                  }}
-                />
-              </div>
-              <div className="md:hidden">
-                <CalendarDay
-                  anchor={anchor}
-                  entries={entries}
-                  onSelect={(entry) => void handleSelectEntry(entry)}
-                />
-              </div>
-            </>
+            <CalendarMonth
+              anchor={anchor}
+              entries={entries}
+              onSelect={(entry) => void handleSelectEntry(entry)}
+              onAddEvent={openNewEvent}
+              onSelectDay={(day) => {
+                setAnchor(day);
+                setView("day");
+              }}
+            />
           ) : view === "week" ? (
-            <>
-              <div className="hidden md:block">
-                <CalendarWeek
-                  anchor={anchor}
-                  entries={entries}
-                  onSelect={(entry) => void handleSelectEntry(entry)}
-                />
-              </div>
-              <div className="md:hidden">
-                <CalendarDay
-                  anchor={anchor}
-                  entries={entries}
-                  onSelect={(entry) => void handleSelectEntry(entry)}
-                />
-              </div>
-            </>
+            <CalendarWeek
+              anchor={anchor}
+              entries={entries}
+              onSelect={(entry) => void handleSelectEntry(entry)}
+            />
           ) : (
             <CalendarDay
               anchor={anchor}
