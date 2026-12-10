@@ -9,11 +9,10 @@ export function cn(...inputs: ClassValue[]) {
 export interface TableProps extends React.HTMLAttributes<HTMLTableElement> {}
 
 const Table = React.forwardRef<HTMLTableElement, TableProps>(
-  ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("w-full text-sm", className)} {...props}>
-      <table className="w-full caption-bottom text-sm">
-        <thead>{React.Children.toArray(props.children).filter((c: any) => c && c.type && c.displayName === "TableHeader")}</thead>
-        <tbody>{React.Children.toArray(props.children).filter((c: any) => c && c.type && c.displayName === "TableBody")}</tbody>
+  ({ className, children, ...props }, ref) => (
+    <div className={cn("w-full overflow-x-auto text-sm", className)}>
+      <table ref={ref} className="w-full caption-bottom text-sm" {...props}>
+        {children}
       </table>
     </div>
   ),
