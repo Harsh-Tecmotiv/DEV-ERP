@@ -537,19 +537,22 @@ export class TasksService {
     const recipients = new Set<string>();
     if (task.createdById) recipients.add(task.createdById);
     if (task.assigneeId) recipients.add(task.assigneeId);
-    const managers =
-      await this.notificationService.getManagerIdsForEmployee(task.assigneeId);
+    const [managers, admins] = await Promise.all([
+      this.notificationService.getManagerIdsForEmployee(task.assigneeId),
+      this.notificationService.getAdminIds?.() ?? Promise.resolve([]),
+    ]);
     for (const id of managers) recipients.add(id);
+    for (const id of admins) recipients.add(id);
     recipients.delete(actor.id);
     if (recipients.size === 0) return;
 
+    const actorLabel = task.assignee?.email ?? actor.email;
     await this.notificationService.notifyUsers([...recipients], {
       type: "TASK_COMPLETED",
       category: NotificationCategory.TASK,
       title: "Task completed",
-      content: `Task "${task.title}" (${task.taskIdentifier}) was marked completed.`,
+      content: `${actorLabel} completed task "${task.title}" (${task.taskIdentifier}).`,
       link: `/tasks/${task.id}`,
-      dedupeKey: `TASK_COMPLETED:${task.id}`,
     });
   }
 

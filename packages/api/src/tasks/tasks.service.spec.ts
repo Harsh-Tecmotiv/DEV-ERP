@@ -34,6 +34,7 @@ describe("TasksService", () => {
       createNotification: jest.fn().mockResolvedValue({}),
       notifyUsers: jest.fn().mockResolvedValue(0),
       getManagerIdsForEmployee: jest.fn().mockResolvedValue([]),
+      getAdminIds: jest.fn().mockResolvedValue(["admin-1"]),
     } as unknown as NotificationService;
     service = new TasksService(
       mockPrismaService as unknown as PrismaService,
@@ -236,7 +237,7 @@ describe("TasksService", () => {
       expect(payload).toEqual(
         expect.objectContaining({
           type: "TASK_COMPLETED",
-          dedupeKey: "TASK_COMPLETED:task-1",
+          content: expect.stringContaining("emp@erp.test"),
         }),
       );
     });
