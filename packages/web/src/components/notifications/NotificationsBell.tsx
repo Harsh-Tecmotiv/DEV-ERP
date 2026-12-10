@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, BellOff, CheckCheck, WifiOff } from "lucide-react";
+import { Bell, BellOff, CheckCheck, WifiOff, X } from "lucide-react";
 import { useNotifications } from "@/contexts/NotificationsContext";
 import { NotificationItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +39,28 @@ export function NotificationsBell() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState("ALL");
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
 
   const visible = notifications.filter(
     (n) => category === "ALL" || n.category === category,
@@ -74,7 +96,7 @@ export function NotificationsBell() {
   };
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
         className="relative p-2 text-slate-600 hover:text-slate-900"
@@ -90,18 +112,17 @@ export function NotificationsBell() {
       </button>
 
       {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 mt-2 w-[22rem] sm:w-96 max-w-[calc(100vw-1rem)] z-50 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold text-slate-900">Notifications</h3>
-                {!connected && (
-                  <span title="Live updates disconnected - polling">
-                    <WifiOff className="h-3.5 w-3.5 text-amber-500" />
-                  </span>
-                )}
-              </div>
+        <div className="absolute right-0 mt-2 w-[22rem] sm:w-96 max-w-[calc(100vw-1rem)] z-50 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">Notifications</h3>
+              {!connected && (
+                <span title="Live updates disconnected - polling">
+                  <WifiOff className="h-3.5 w-3.5 text-amber-500" />
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
               <button
                 className="text-xs text-primary-600 hover:underline disabled:text-slate-300"
                 onClick={() => void markAllRead()}
@@ -110,7 +131,16 @@ export function NotificationsBell() {
                 <CheckCheck className="inline h-3.5 w-3.5 mr-1" />
                 Mark all read
               </button>
+              <button
+                type="button"
+                aria-label="Close notifications"
+                onClick={() => setOpen(false)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
+          </div>
 
             <div className="flex gap-1 px-3 py-2 border-b border-slate-100 overflow-x-auto">
               {CATEGORIES.map((c) => (
@@ -209,8 +239,7 @@ export function NotificationsBell() {
                 View notification history
               </button>
             </div>
-          </div>
-        </>
+        </div>
       )}
     </div>
   );
