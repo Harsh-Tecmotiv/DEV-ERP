@@ -160,7 +160,7 @@ export default function ReportsHistoryPage() {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch (err: any) {
       alert(`Export failed: ${err?.message || "Unknown error"}`);
     } finally {

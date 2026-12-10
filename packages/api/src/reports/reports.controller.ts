@@ -104,6 +104,8 @@ export class ReportsController {
       res.destroy(err as Error);
       return;
     }
-    res.end();
+    if (!res.writableEnded) {
+      res.end();
+    }
   }
 }

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   CalendarEntry,
+  CalendarEventItem,
   CalendarFilters as CalendarFiltersState,
   CalendarResponse,
   CalendarView,
   WorkloadResponse,
   calendarApi,
+  calendarEventsApi,
 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -26,6 +28,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Plus,
 } from "lucide-react";
 import { CalendarMonth } from "@/components/calendar/CalendarMonth";
 import { CalendarWeek } from "@/components/calendar/CalendarWeek";
@@ -34,6 +37,7 @@ import { UpcomingTasks } from "@/components/calendar/UpcomingTasks";
 import { CalendarFilters } from "@/components/calendar/CalendarFilters";
 import { WorkloadPanel } from "@/components/calendar/WorkloadPanel";
 import { CalendarEntryModal } from "@/components/calendar/CalendarEntryModal";
+import { CalendarEventModal } from "@/components/calendar/CalendarEventModal";
 
 const VIEWS: { value: CalendarView; label: string }[] = [
   { value: "month", label: "Month" },
@@ -60,6 +64,10 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<CalendarEntry | null>(null);
+  const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [eventDate, setEventDate] = useState(() => toDateKey(new Date()));
+  const [selectedEvent, setSelectedEvent] = useState<CalendarEventItem | null>(null);
+  const [loadingEvent, setLoadingEvent] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -107,6 +115,31 @@ export default function CalendarPage() {
   const role = user?.role ?? "EMPLOYEE";
   const canSchedule = role === "ADMIN" || role === "SUB_ADMIN";
 
+  const openNewEvent = (day: Date) => {
+    setSelectedEvent(null);
+    setEventDate(toDateKey(day));
+    setEventModalOpen(true);
+  };
+
+  const handleSelectEntry = async (entry: CalendarEntry) => {
+    if (entry.kind !== "EVENT") {
+      setSelected(entry);
+      return;
+    }
+    setEventModalOpen(true);
+    setLoadingEvent(true);
+    setSelectedEvent(null);
+    try {
+      const full = await calendarEventsApi.get(entry.id);
+      setSelectedEvent(full);
+    } catch (err: any) {
+      setError(err?.message || "Failed to load event details");
+      setEventModalOpen(false);
+    } finally {
+      setLoadingEvent(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -120,21 +153,26 @@ export default function CalendarPage() {
                 : "Organization-wide tasks, deadlines, and work plans."}
           </p>
         </div>
-        <div className="flex rounded-lg border border-slate-200 bg-white p-1">
-          {VIEWS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => setView(option.value)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                view === option.value
-                  ? "bg-primary-600 text-white"
-                  : "text-slate-500 hover:bg-slate-100"
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={() => openNewEvent(anchor)}>
+            <Plus className="mr-1.5 h-4 w-4" /> New Event
+          </Button>
+          <div className="flex rounded-lg border border-slate-200 bg-white p-1">
+            {VIEWS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setView(option.value)}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  view === option.value
+                    ? "bg-primary-600 text-white"
+                    : "text-slate-500 hover:bg-slate-100"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -244,7 +282,8 @@ export default function CalendarPage() {
                 <CalendarMonth
                   anchor={anchor}
                   entries={entries}
-                  onSelect={setSelected}
+                  onSelect={(entry) => void handleSelectEntry(entry)}
+                  onAddEvent={openNewEvent}
                   onSelectDay={(day) => {
                     setAnchor(day);
                     setView("day");
@@ -255,7 +294,7 @@ export default function CalendarPage() {
                 <CalendarDay
                   anchor={anchor}
                   entries={entries}
-                  onSelect={setSelected}
+                  onSelect={(entry) => void handleSelectEntry(entry)}
                 />
               </div>
             </>
@@ -265,14 +304,14 @@ export default function CalendarPage() {
                 <CalendarWeek
                   anchor={anchor}
                   entries={entries}
-                  onSelect={setSelected}
+                  onSelect={(entry) => void handleSelectEntry(entry)}
                 />
               </div>
               <div className="md:hidden">
                 <CalendarDay
                   anchor={anchor}
                   entries={entries}
-                  onSelect={setSelected}
+                  onSelect={(entry) => void handleSelectEntry(entry)}
                 />
               </div>
             </>
@@ -280,13 +319,16 @@ export default function CalendarPage() {
             <CalendarDay
               anchor={anchor}
               entries={entries}
-              onSelect={setSelected}
+              onSelect={(entry) => void handleSelectEntry(entry)}
             />
           )}
         </div>
 
         <div className="space-y-4">
-          <UpcomingTasks entries={data?.upcoming ?? []} onSelect={setSelected} />
+          <UpcomingTasks
+            entries={data?.upcoming ?? []}
+            onSelect={(entry) => void handleSelectEntry(entry)}
+          />
           <WorkloadPanel data={workload} loading={workloadLoading} />
         </div>
       </div>
@@ -296,6 +338,19 @@ export default function CalendarPage() {
         open={!!selected}
         canSchedule={canSchedule}
         onClose={() => setSelected(null)}
+        onSaved={() => void load()}
+      />
+
+      <CalendarEventModal
+        open={eventModalOpen}
+        role={role}
+        initialDate={eventDate}
+        event={selectedEvent}
+        loadingEvent={loadingEvent}
+        onClose={() => {
+          setEventModalOpen(false);
+          setSelectedEvent(null);
+        }}
         onSaved={() => void load()}
       />
     </div>

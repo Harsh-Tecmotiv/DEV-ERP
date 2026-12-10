@@ -1,6 +1,7 @@
-import { ForbiddenException, Injectable } from "@nestjs/common";
+import { ForbiddenException, Injectable, Optional } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { DailyReportStatus, Role, TaskStatus } from "@erp/shared";
+import { CalendarEventsService } from "./calendar-events.service";
 
 export type CalendarView = "month" | "week" | "day";
 
@@ -27,7 +28,7 @@ export interface CurrentUser {
 }
 
 export interface CalendarEntry {
-  kind: "TASK" | "PLANNED_WORK" | "REPORT_REMINDER";
+  kind: "TASK" | "PLANNED_WORK" | "REPORT_REMINDER" | "EVENT";
   id: string;
   title: string;
   date: string;
@@ -41,11 +42,25 @@ export interface CalendarEntry {
   reportId?: string | null;
   href: string;
   overdue?: boolean;
+  // CalendarEvent metadata
+  eventId?: string | null;
+  description?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  allDay?: boolean;
+  category?: string | null;
+  location?: string | null;
+  visibility?: string | null;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 @Injectable()
 export class CalendarService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly calendarEventsService?: CalendarEventsService,
+  ) {}
 
   /** Local-midnight date from a Date, a `YYYY-MM-DD` string, or today. */
   normalizeDate(input?: string | Date): Date {
@@ -245,6 +260,39 @@ export class CalendarService {
     const entries: CalendarEntry[] = tasks.map((t) =>
       this.toTaskEntry(t, anchor),
     );
+
+    if (this.calendarEventsService) {
+      const lastDay = this.addDays(end, -1);
+      const { events } = await this.calendarEventsService.getEvents(
+        currentUser,
+        {
+          startDate: this.dateKey(start),
+          endDate: this.dateKey(lastDay),
+        },
+      );
+      for (const ev of events) {
+        entries.push({
+          kind: "EVENT",
+          id: ev.id,
+          eventId: ev.id,
+          title: ev.title,
+          date: `${ev.eventDate}T00:00:00`,
+          description: ev.description,
+          startTime: ev.startTime,
+          endTime: ev.endTime,
+          allDay: ev.allDay,
+          category: ev.category,
+          location: ev.location,
+          visibility: ev.visibility,
+          assignee: ev.createdBy
+            ? { id: ev.createdBy.id, email: ev.createdBy.email }
+            : null,
+          href: `/calendar?event=${ev.id}`,
+          canEdit: ev.canEdit,
+          canDelete: ev.canDelete,
+        });
+      }
+    }
 
     for (const report of plannedReports) {
       const text = (report.plannedWork ?? "").trim();

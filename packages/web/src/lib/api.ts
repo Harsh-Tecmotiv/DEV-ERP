@@ -493,7 +493,7 @@ export const dashboardApi = {
 export type CalendarView = "month" | "week" | "day";
 
 export interface CalendarEntry {
-  kind: "TASK" | "PLANNED_WORK" | "REPORT_REMINDER";
+  kind: "TASK" | "PLANNED_WORK" | "REPORT_REMINDER" | "EVENT";
   id: string;
   title: string;
   date: string;
@@ -507,6 +507,16 @@ export interface CalendarEntry {
   reportId?: string | null;
   href: string;
   overdue?: boolean;
+  eventId?: string | null;
+  description?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  allDay?: boolean;
+  category?: string | null;
+  location?: string | null;
+  visibility?: string | null;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 export interface CalendarFilters {
@@ -579,6 +589,77 @@ export const calendarApi = {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
+};
+
+export interface CalendarEventItem {
+  id: string;
+  title: string;
+  description: string | null;
+  eventDate: string;
+  startTime: string | null;
+  endTime: string | null;
+  allDay: boolean;
+  category: "MEETING" | "DEADLINE" | "WORK" | "REMINDER" | "PERSONAL" | "OTHER";
+  location: string | null;
+  visibility: "PERSONAL" | "TEAM" | "ORGANIZATION";
+  subAdminId: string | null;
+  createdById: string;
+  createdBy: { id: string; email: string; role: string } | null;
+  createdAt: string;
+  updatedAt: string;
+  canEdit: boolean;
+  canDelete: boolean;
+}
+
+export const calendarEventsApi = {
+  list: (startDate: string, endDate: string) =>
+    request<{ events: CalendarEventItem[] }>(
+      `${API_BASE}/calendar/events?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
+    ),
+
+  get: (id: string) =>
+    request<CalendarEventItem>(`${API_BASE}/calendar/events/${id}`),
+
+  create: (data: {
+    title: string;
+    description?: string | null;
+    eventDate: string;
+    startTime?: string | null;
+    endTime?: string | null;
+    allDay?: boolean;
+    category?: string;
+    location?: string | null;
+    visibility?: string;
+  }) =>
+    request<CalendarEventItem>(`${API_BASE}/calendar/events`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  update: (
+    id: string,
+    data: {
+      title?: string;
+      description?: string | null;
+      eventDate?: string;
+      startTime?: string | null;
+      endTime?: string | null;
+      allDay?: boolean;
+      category?: string;
+      location?: string | null;
+      visibility?: string;
+    },
+  ) =>
+    request<CalendarEventItem>(`${API_BASE}/calendar/events/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+
+  remove: (id: string) =>
+    request<{ deleted: boolean; id: string }>(
+      `${API_BASE}/calendar/events/${id}`,
+      { method: "DELETE" },
+    ),
 };
 
 /* ------------------------------------------------------------------ */
@@ -726,7 +807,7 @@ export const reportsApi = {
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 };
 

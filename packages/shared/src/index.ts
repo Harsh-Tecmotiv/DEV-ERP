@@ -40,6 +40,25 @@ export const DailyReportStatus = {
 
 export type DailyReportStatus = (typeof DailyReportStatus)[keyof typeof DailyReportStatus];
 
+export const EventVisibility = {
+  PERSONAL: "PERSONAL",
+  TEAM: "TEAM",
+  ORGANIZATION: "ORGANIZATION",
+} as const;
+
+export type EventVisibility = (typeof EventVisibility)[keyof typeof EventVisibility];
+
+export const EventCategory = {
+  MEETING: "MEETING",
+  DEADLINE: "DEADLINE",
+  WORK: "WORK",
+  REMINDER: "REMINDER",
+  PERSONAL: "PERSONAL",
+  OTHER: "OTHER",
+} as const;
+
+export type EventCategory = (typeof EventCategory)[keyof typeof EventCategory];
+
 export const NotificationCategory = {
   TASK: "TASK",
   REPORT: "REPORT",

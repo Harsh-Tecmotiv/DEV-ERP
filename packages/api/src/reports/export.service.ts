@@ -366,8 +366,30 @@ export class ExportService {
     );
     const where: any = {};
     if (employeeIds) where.userId = { in: employeeIds };
-    if (filters.status) where.status = filters.status;
-    this.applyDateFilter(where, filters);
+    if (
+      filters.status &&
+      Object.values(DailyReportStatus).includes(
+        filters.status as DailyReportStatus,
+      )
+    ) {
+      where.status = filters.status;
+    }
+
+    const start = filters.startDate
+      ? this.reportsService.normalizeDate(filters.startDate)
+      : undefined;
+    const end = filters.endDate
+      ? this.reportsService.normalizeDate(filters.endDate)
+      : undefined;
+    const endExclusive = end
+      ? new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1)
+      : undefined;
+    if (start || endExclusive) {
+      where.reportDate = {
+        ...(start ? { gte: start } : {}),
+        ...(endExclusive ? { lt: endExclusive } : {}),
+      };
+    }
 
     const sheet = this.createSheet(
       workbook,

@@ -36,6 +36,21 @@ enum DailyReportStatus {
   REVIEWED
 }
 
+enum EventVisibility {
+  PERSONAL
+  TEAM
+  ORGANIZATION
+}
+
+enum EventCategory {
+  MEETING
+  DEADLINE
+  WORK
+  REMINDER
+  PERSONAL
+  OTHER
+}
+
 model User {
   id                String    @id @default(uuid()) @db.Uuid
   email             String    @unique
@@ -87,6 +102,8 @@ model User {
   reportReviews         ReportReview[] @relation("ReportReviewReviewer")
   // Daily reports this user reviewed (on DailyReport.reviewedBy)
   dailyReportsReviewed  DailyReport[] @relation("DailyReportReviewer")
+  // Calendar events created by this user
+  calendarEvents        CalendarEvent[] @relation("CalendarEventCreator")
 
   @@index([role, isActive])
   @@index([email])
@@ -367,4 +384,27 @@ model SystemSetting {
   category    String
   updatedById String?  @db.Uuid
   updatedAt   DateTime @updatedAt
+}
+
+model CalendarEvent {
+  id          String          @id @default(uuid()) @db.Uuid
+  title       String
+  description String?
+  eventDate   DateTime        @db.Date
+  startTime   String?
+  endTime     String?
+  allDay      Boolean         @default(true)
+  category    EventCategory   @default(WORK)
+  location    String?
+  visibility  EventVisibility @default(PERSONAL)
+  subAdminId  String?         @db.Uuid
+  createdById String          @db.Uuid
+  createdBy   User            @relation("CalendarEventCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([eventDate])
+  @@index([createdById, eventDate])
+  @@index([visibility, eventDate])
+  @@index([subAdminId, eventDate])
 }

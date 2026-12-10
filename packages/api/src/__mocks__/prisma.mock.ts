@@ -73,6 +73,13 @@ export const mockPrismaService = {
     update: jest.fn(),
     count: jest.fn(),
   },
+  calendarEvent: {
+    findUnique: jest.fn(),
+    findMany: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  },
   notification: {
     create: jest.fn(),
     findMany: jest.fn(),
