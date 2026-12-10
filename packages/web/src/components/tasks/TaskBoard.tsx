@@ -11,19 +11,35 @@ interface BoardTask {
   priority: string;
   dueDate?: string | null;
   assignee?: { id: string; email: string } | null;
+  blockers?: { reason?: string; blockedByPerson?: string }[];
 }
 
 interface Column {
   status: string;
   label: string;
   dot: string;
+  matches: (taskStatus: string) => boolean;
 }
 
 const COLUMNS: Column[] = [
-  { status: "TODO", label: "To do", dot: "bg-slate-400" },
-  { status: "IN_PROGRESS", label: "In progress", dot: "bg-primary-500" },
-  { status: "BLOCKED", label: "Blocked", dot: "bg-warning" },
-  { status: "COMPLETED", label: "Completed", dot: "bg-success" },
+  {
+    status: "TODO",
+    label: "Pending",
+    dot: "bg-slate-400",
+    matches: (s) => s === "TODO" || s === "IN_PROGRESS",
+  },
+  {
+    status: "COMPLETED",
+    label: "Completed",
+    dot: "bg-success",
+    matches: (s) => s === "COMPLETED",
+  },
+  {
+    status: "BLOCKED",
+    label: "Blocked by Person",
+    dot: "bg-warning",
+    matches: (s) => s === "BLOCKED",
+  },
 ];
 
 const STATUS_OPTIONS = COLUMNS.map((c) => ({ value: c.status, label: c.label }));
@@ -51,19 +67,22 @@ export function TaskBoard({ tasks, movingId, onMove }: TaskBoardProps) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overColumn, setOverColumn] = useState<string | null>(null);
 
-  const drop = (status: string) => {
+  const drop = (targetStatus: string) => {
     if (dragId) {
       const task = tasks.find((t) => t.id === dragId);
-      if (task && task.status !== status) onMove(dragId, status);
+      const targetColumn = COLUMNS.find((c) => c.status === targetStatus);
+      if (task && (!targetColumn?.matches(task.status))) {
+        onMove(dragId, targetStatus);
+      }
     }
     setDragId(null);
     setOverColumn(null);
   };
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 md:grid-cols-3">
       {COLUMNS.map((column) => {
-        const columnTasks = tasks.filter((t) => t.status === column.status);
+        const columnTasks = tasks.filter((t) => column.matches(t.status));
         const isOver = overColumn === column.status;
         return (
           <section
@@ -156,10 +175,16 @@ export function TaskBoard({ tasks, movingId, onMove }: TaskBoardProps) {
                       ) : null}
                     </div>
 
+                    {task.status === "BLOCKED" && task.blockers?.[0]?.blockedByPerson ? (
+                      <p className="mt-1.5 rounded bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                        Blocked by: {task.blockers[0].blockedByPerson}
+                      </p>
+                    ) : null}
+
                     <label className="mt-2 block">
                       <span className="sr-only">Move task</span>
                       <select
-                        value={task.status}
+                        value={task.status === "IN_PROGRESS" ? "TODO" : task.status}
                         disabled={movingId === task.id}
                         onChange={(e) => onMove(task.id, e.target.value)}
                         className="h-7 w-full rounded-md border border-line bg-white px-1.5 text-[11px] text-ink-500 focus:outline-none focus:ring-2 focus:ring-primary-400"

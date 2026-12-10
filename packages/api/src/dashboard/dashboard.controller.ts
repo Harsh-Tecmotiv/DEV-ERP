@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Query,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -26,15 +27,13 @@ export class DashboardController {
   @Get("sub-admin")
   @HttpCode(HttpStatus.OK)
   @Auth(Role.ADMIN, Role.SUB_ADMIN)
-  async getSubAdminStats(@CurrentUser() user: any) {
-    // Sub-Admins see their own team; Admins see... we'll default to their id if Sub-Admin
-    const subAdminId =
-      user.role === Role.SUB_ADMIN ? user.id : undefined;
-    if (!subAdminId && user.role === Role.SUB_ADMIN) {
-      throw new Error("Sub-Admin ID missing");
-    }
-    // For Admin, we could accept a query param subAdminId; for now require Sub-Admin scope
-    return this.dashboardService.getSubAdminStats(subAdminId || user.id);
+  async getSubAdminStats(
+    @CurrentUser() user: any,
+    @Query("subAdminId") subAdminIdParam?: string,
+  ) {
+    const targetSubAdminId =
+      user.role === Role.ADMIN && subAdminIdParam ? subAdminIdParam : user.id;
+    return this.dashboardService.getSubAdminStats(targetSubAdminId);
   }
 
   @Get("employee")

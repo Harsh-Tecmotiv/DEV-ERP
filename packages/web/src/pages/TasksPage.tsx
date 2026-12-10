@@ -273,8 +273,8 @@ export default function TasksPage() {
 
       {view === "board" ? (
         loading ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
+          <div className="grid gap-4 md:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
               <div
                 key={i}
                 className="h-64 animate-pulse rounded-xl border border-slate-100 bg-slate-50"

@@ -86,6 +86,23 @@ describe("UsersService", () => {
       expect(result.users.length).toBe(1);
       expect(result.users[0].id).toBe("emp-1");
     });
+
+    it("Sub-Admin search preserves team scope via AND", async () => {
+      prisma.user.findMany.mockResolvedValue([employee]);
+      prisma.user.count.mockResolvedValue(1);
+
+      await service.findAll(subAdmin, { search: "emp" });
+
+      expect(prisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: expect.arrayContaining([
+              expect.objectContaining({ OR: expect.any(Array) }),
+            ]),
+          }),
+        }),
+      );
+    });
   });
 
   describe("findOne - access control", () => {

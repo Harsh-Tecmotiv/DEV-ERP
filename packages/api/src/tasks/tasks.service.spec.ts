@@ -1,3 +1,4 @@
+import { ForbiddenException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { TasksService } from "../tasks/tasks.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -82,6 +83,18 @@ describe("TasksService", () => {
       });
 
       expect(result.tasks.length).toBe(1);
+    });
+
+    it("denies getActivities for an unrelated employee", async () => {
+      prisma.task.findUnique.mockResolvedValue({
+        ...task,
+        assigneeId: "other-emp",
+        createdById: "admin-1",
+      });
+
+      await expect(service.getActivities("task-1", employee)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 
