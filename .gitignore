@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+*.env
+.env.local
+.env.*.local
+coverage/
+.turbo/
+*.log
+npm-debug.log*
+.DS_Store
+prisma/migrations/*.lock
+*.tsbuildinfo
+
+dev.log

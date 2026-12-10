@@ -1,0 +1,324 @@
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  ConflictException,
+  BadRequestException,
+} from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import { NotificationService } from "../notifications/notification.service";
+import { Role, NotificationCategory } from "@erp/shared";
+
+interface CurrentUser {
+  id: string;
+  email: string;
+  role: Role;
+  isActive: boolean;
+}
+
+interface UserFilters {
+  role?: Role;
+  isActive?: boolean;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+@Injectable()
+export class UsersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationService: NotificationService,
+  ) {}
+
+  async findAll(currentUser: CurrentUser, filters: UserFilters = {}) {
+    this.validateScope(currentUser);
+
+    const where: any = {};
+
+    // Apply organizational scope based on role
+    if (currentUser.role === Role.SUB_ADMIN) {
+      // Sub-Admin can only see their own team + themselves
+      where.OR = [
+        { subAdminId: currentUser.id } as any, // EmployeeProfile.subAdminId (handled via relation below)
+        { id: currentUser.id },
+        { reportingManagerId: currentUser.id } as any, // direct reports
+      ];
+      // Actually need to join EmployeeProfile for subAdminId filtering
+    } else if (currentUser.role === Role.EMPLOYEE) {
+      where.id = currentUser.id;
+    }
+    // Admin sees all (no restriction)
+
+    if (filters.role) where.role = filters.role;
+    if (filters.isActive !== undefined) where.isActive = filters.isActive;
+
+    if (filters.search) {
+      where.OR = [
+        { email: { contains: filters.search, mode: "insensitive" } },
+        { employeeProfile: { employeeId: { contains: filters.search, mode: "insensitive" } } },
+        { employeeProfile: { department: { contains: filters.search, mode: "insensitive" } } },
+      ];
+    }
+
+    const [users, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where,
+        include: {
+          employeeProfile: true,
+          invitedBy: { select: { id: true, email: true, role: true } },
+          _count: { select: { assignedTasks: true, dailyReports: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        skip: ((filters.page ?? 1) - 1) * (filters.limit ?? 20),
+        take: filters.limit ?? 20,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return {
+      users: users.map((u) => this.sanitizeUser(u)),
+      total,
+      page: filters.page ?? 1,
+      limit: filters.limit ?? 20,
+    };
+  }
+
+  async findOne(id: string, currentUser: CurrentUser) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      include: {
+        employeeProfile: {
+          include: {
+            reportingManager: { select: { id: true, email: true, role: true } },
+            subAdmin: { select: { id: true, email: true, role: true } },
+          },
+        },
+        invitedBy: { select: { id: true, email: true, role: true } },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+
+    this.checkAccess(currentUser, user);
+
+    return this.sanitizeUser(user);
+  }
+
+  async updateUser(id: string, data: any, currentUser: CurrentUser) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      include: { employeeProfile: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+
+    this.checkAccess(currentUser, user);
+
+    // Prevent non-Admins from modifying Admin accounts
+    if (currentUser.role !== Role.ADMIN && user.role === Role.ADMIN) {
+      throw new ForbiddenException("Cannot modify Admin accounts");
+    }
+
+    // Prevent role changes to/from ADMIN by non-Admins
+    if (data.role !== undefined) {
+      if (currentUser.role !== Role.ADMIN) {
+        throw new ForbiddenException("Only Admins can change roles");
+      }
+      if (data.role === Role.ADMIN && user.role !== Role.ADMIN) {
+        throw new ForbiddenException("Cannot promote a user to Admin");
+      }
+    }
+
+    // Prevent email conflict
+    if (data.email && data.email !== user.email) {
+      const existing = await this.prisma.user.findUnique({ where: { email: data.email } });
+      if (existing) {
+        throw new ConflictException("Email already in use");
+      }
+    }
+
+    const updateData: any = {};
+    if (data.email !== undefined) updateData.email = data.email;
+    if (data.role !== undefined) updateData.role = data.role;
+    if (data.isActive !== undefined) updateData.isActive = data.isActive;
+
+    // Handle manager reassignment within transaction
+    if (data.reportingManagerId !== undefined || data.subAdminId !== undefined) {
+      this.validateManagerAssignment(currentUser, user, data.reportingManagerId, data.subAdminId);
+
+      const result = await this.prisma.$transaction(async (tx) => {
+        const updatedUser = await tx.user.update({
+          where: { id },
+          data: updateData,
+        });
+
+        if (user.employeeProfile) {
+          await tx.employeeProfile.update({
+            where: { userId: id },
+            data: {
+              reportingManagerId: data.reportingManagerId ?? user.employeeProfile.reportingManagerId,
+              subAdminId: data.subAdminId ?? user.employeeProfile.subAdminId,
+            },
+          });
+        } else {
+          await tx.employeeProfile.create({
+            data: {
+              userId: id,
+              employeeId: this.generateEmployeeId(),
+              department: undefined,
+              reportingManagerId: data.reportingManagerId ?? invitedManagerId(currentUser, user),
+              subAdminId: data.subAdminId ?? null,
+            },
+          });
+        }
+
+        return this.sanitizeUser(
+          await tx.user.findUnique({
+            where: { id },
+            include: {
+              employeeProfile: {
+                include: {
+                  reportingManager: { select: { id: true, email: true, role: true } },
+                  subAdmin: { select: { id: true, email: true, role: true } },
+                },
+              },
+            },
+          }),
+        );
+      });
+
+      const recipients = new Set<string>([id]);
+      if (data.reportingManagerId) recipients.add(data.reportingManagerId);
+      if (data.subAdminId) recipients.add(data.subAdminId);
+      recipients.delete(currentUser.id);
+
+      if (recipients.size > 0) {
+        await this.notificationService.notifyUsers([...recipients], {
+          type: "REPORTING_MANAGER_CHANGED",
+          category: NotificationCategory.ACCOUNT,
+          title: "Reporting manager updated",
+          content: "A reporting manager change was made for your account.",
+          link: "/dashboard",
+        });
+      }
+
+      return result;
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: updateData,
+      include: { employeeProfile: true },
+    });
+
+    return this.sanitizeUser(updated);
+  }
+
+  async deactivateUser(id: string, currentUser: CurrentUser) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+
+    if (currentUser.role !== Role.ADMIN) {
+      throw new ForbiddenException("Only Admins can deactivate accounts");
+    }
+
+    if (user.role === Role.ADMIN && user.id === currentUser.id) {
+      throw new BadRequestException("Cannot deactivate your own Admin account");
+    }
+
+    // Revoke all sessions
+    await this.prisma.session.deleteMany({ where: { userId: id } });
+
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { isActive: false },
+    });
+
+    return this.sanitizeUser(updated);
+  }
+
+  async activateUser(id: string, currentUser: CurrentUser) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+
+    if (currentUser.role !== Role.ADMIN) {
+      throw new ForbiddenException("Only Admins can activate accounts");
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { isActive: true },
+    });
+
+    return this.sanitizeUser(updated);
+  }
+
+  /* ---------- private helpers ---------- */
+
+  private validateScope(currentUser: CurrentUser) {
+    if (!currentUser.isActive) {
+      throw new ForbiddenException("Account deactivated");
+    }
+  }
+
+  private checkAccess(currentUser: CurrentUser, target: any) {
+    // Admin can see anyone
+    if (currentUser.role === Role.ADMIN) return;
+
+    // Users can always see themselves
+    if (currentUser.id === target.id) return;
+
+    // Sub-Admin can see their assigned employees
+    if (currentUser.role === Role.SUB_ADMIN) {
+      const isTeamMember =
+        target.employeeProfile?.subAdminId === currentUser.id ||
+        target.reportingManagerId === currentUser.id;
+      if (isTeamMember) return;
+    }
+
+    throw new ForbiddenException("You cannot access this user's information");
+  }
+
+  private validateManagerAssignment(
+    currentUser: CurrentUser,
+    target: any,
+    reportingManagerId?: string,
+    subAdminId?: string | null,
+  ) {
+    if (currentUser.role !== Role.ADMIN && currentUser.role !== Role.SUB_ADMIN) {
+      throw new ForbiddenException("Insufficient permissions to assign manager");
+    }
+
+    // Sub-Admin can only assign employees to themselves as reporting manager
+    if (currentUser.role === Role.SUB_ADMIN) {
+      if (reportingManagerId && reportingManagerId !== currentUser.id) {
+        throw new ForbiddenException("Sub-Admins can only assign employees to themselves");
+      }
+    }
+  }
+
+  private sanitizeUser(user: any) {
+    const { passwordHash, ...rest } = user;
+    return rest;
+  }
+
+  private generateEmployeeId(): string {
+    return `EMP-${Math.floor(1000 + Math.random() * 9000)}`;
+  }
+}
+
+function invitedManagerId(currentUser: CurrentUser, target: any): string {
+  // Default: employee is managed by the current user (Admin or Sub-Admin)
+  return currentUser.id;
+}

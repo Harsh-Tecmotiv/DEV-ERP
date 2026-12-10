@@ -1,0 +1,431 @@
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { dailyReportsApi, DailyReport } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "@/components/ui/toaster";
+import {
+  Save,
+  Send,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  Link2,
+  Plus,
+  Trash2,
+} from "lucide-react";
+
+interface ReportFormData {
+  reportDate: string;
+  tasksWorkedOn: string;
+  completedWork: string;
+  workInProgress: string;
+  pendingWork: string;
+  blockers: string;
+  plannedWork: string;
+}
+
+interface SupportLink {
+  name: string;
+  url: string;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+const toDateInput = (value: string | Date) => {
+  const d = new Date(value);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+const todayString = () => toDateInput(new Date());
+
+const emptyForm = (date: string): ReportFormData => ({
+  reportDate: date,
+  tasksWorkedOn: "",
+  completedWork: "",
+  workInProgress: "",
+  pendingWork: "",
+  blockers: "",
+  plannedWork: "",
+});
+
+const textFields: { key: keyof ReportFormData; label: string; placeholder: string }[] = [
+  { key: "tasksWorkedOn", label: "Tasks Worked On", placeholder: "e.g. Login page, API integration" },
+  { key: "completedWork", label: "Completed Work", placeholder: "e.g. Fixed login bug on Safari" },
+  { key: "workInProgress", label: "Work in Progress", placeholder: "e.g. OAuth setup" },
+  { key: "pendingWork", label: "Pending Work", placeholder: "e.g. Unit tests" },
+  { key: "blockers", label: "Blockers or Difficulties", placeholder: "e.g. Waiting on API response from team B" },
+  { key: "plannedWork", label: "Planned Work for Next Day", placeholder: "e.g. Deploy to staging" },
+];
+
+export default function DailyReportPage() {
+  const { user, hasRole } = useAuth();
+  const navigate = useNavigate();
+
+  const [form, setForm] = useState<ReportFormData>(() => emptyForm(todayString()));
+  const [links, setLinks] = useState<SupportLink[]>([]);
+  const [report, setReport] = useState<DailyReport | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const awaitingClarification =
+    report?.reviews?.[0]?.action === "CLARIFICATION_REQUESTED";
+  const locked =
+    !!report &&
+    (report.status === "REVIEWED" ||
+      (report.status === "SUBMITTED" && !awaitingClarification));
+
+  const loadReport = useCallback(
+    async (date: string) => {
+      if (!user) return;
+      setIsLoading(true);
+      try {
+        const res = await dailyReportsApi.list({
+          userId: user.id,
+          reportDate: date,
+          limit: 1,
+        });
+        const found = res.reports[0];
+        if (!found) {
+          setReport(null);
+          setForm(emptyForm(date));
+          setLinks([]);
+          return;
+        }
+        const details = await dailyReportsApi.get(found.id);
+        setReport(details);
+        setForm({
+          reportDate: toDateInput(details.reportDate),
+          tasksWorkedOn: details.tasksWorkedOn ?? "",
+          completedWork: details.completedWork ?? "",
+          workInProgress: details.workInProgress ?? "",
+          pendingWork: details.pendingWork ?? "",
+          blockers: details.blockers ?? "",
+          plannedWork: details.plannedWork ?? "",
+        });
+        setLinks(
+          (details.attachments ?? []).map((a) => ({
+            name: a.name ?? a.fileName ?? "",
+            url: a.url ?? a.filePath ?? "",
+          })),
+        );
+      } catch (err: any) {
+        toast({
+          title: "Could not load your report",
+          description: err?.message || "Please try again.",
+          type: "error",
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [user],
+  );
+
+  useEffect(() => {
+    loadReport(form.reportDate);
+  }, [loadReport, form.reportDate]);
+
+  const handleChange = (
+    key: keyof ReportFormData,
+    value: string,
+  ) => setForm((prev) => ({ ...prev, [key]: value }));
+
+  const payload = () => ({
+    reportDate: form.reportDate,
+    // Send blanks too: the API treats a blank value as "clear this field".
+    tasksWorkedOn: form.tasksWorkedOn,
+    completedWork: form.completedWork,
+    workInProgress: form.workInProgress,
+    pendingWork: form.pendingWork,
+    blockers: form.blockers,
+    plannedWork: form.plannedWork,
+    attachments: links
+      .filter((l) => l.url.trim())
+      .map((l) => ({ type: "link", name: l.name || l.url, url: l.url })),
+  });
+
+  const persist = async (): Promise<DailyReport | null> => {
+    try {
+      const saved = report
+        ? await dailyReportsApi.update(report.id, payload())
+        : await dailyReportsApi.create(payload());
+      setReport((prev) => ({ ...(prev ?? saved), ...saved }));
+      return saved;
+    } catch (err: any) {
+      toast({
+        title: "Save failed",
+        description: err?.message || "Could not save your report.",
+        type: "error",
+      });
+      return null;
+    }
+  };
+
+  const handleSaveDraft = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    const saved = await persist();
+    setIsSaving(false);
+    if (saved) {
+      toast({
+        title: "Draft saved",
+        description: "Your report draft has been saved.",
+        type: "success",
+      });
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    try {
+      const saved = await persist();
+      if (!saved) return;
+      await dailyReportsApi.submit(saved.id);
+      toast({
+        title: "Report submitted",
+        description: "Your daily report has been submitted for review.",
+        type: "success",
+      });
+      await loadReport(form.reportDate);
+    } catch (err: any) {
+      toast({
+        title: "Submission failed",
+        description: err?.message || "Could not submit your report.",
+        type: "error",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const hasContent = Object.entries(form).some(
+    ([key, value]) => key !== "reportDate" && value.trim().length > 0,
+  );
+
+  if (hasRole("ADMIN") || hasRole("SUB_ADMIN")) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px]">
+        <AlertCircle className="h-10 w-10 text-amber-500 mb-4" />
+        <h2 className="text-lg font-medium text-slate-900">
+          Managers use the Team Reports page
+        </h2>
+        <p className="text-sm text-slate-500 text-center max-w-md mt-2">
+          Admins and Sub-Admins review employee reports from the Team Reports
+          page, not this submission form.
+        </p>
+        <Button onClick={() => navigate("/daily-reports/manager")} className="mt-4">
+          Go to Team Reports
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Daily Work Report</h1>
+          <p className="text-slate-500">
+            Submit your daily work update for {form.reportDate}.
+          </p>
+        </div>
+        {report && (
+          <Badge
+            variant={
+              report.status === "SUBMITTED"
+                ? "info"
+                : report.status === "REVIEWED"
+                  ? "success"
+                  : "warning"
+            }
+          >
+            {report.status === "DRAFT" ? "Draft" : report.status === "SUBMITTED" ? "Submitted" : "Reviewed"}
+          </Badge>
+        )}
+      </div>
+
+      {awaitingClarification && (
+        <div className="p-4 rounded-lg border border-amber-200 bg-amber-50 flex items-start gap-3">
+          <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <h3 className="text-sm font-semibold text-amber-800">
+              Clarification requested
+            </h3>
+            <p className="text-xs text-amber-700 mt-1">
+              {report?.reviews?.[0]?.comment ||
+                "Your manager asked for clarification. Update the report and submit it again."}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {locked && (
+        <div className="p-4 rounded-lg border border-green-200 bg-green-50 flex items-start gap-3">
+          <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />
+          <div>
+            <h3 className="text-sm font-semibold text-green-800">
+              Already submitted for this date
+            </h3>
+            <p className="text-xs text-green-700 mt-1">
+              {report?.status === "REVIEWED"
+                ? `Reviewed${report.reviewComment ? `: ${report.reviewComment}` : "."}`
+                : "This report is awaiting review. It cannot be edited."}
+            </p>
+          </div>
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Daily Report</CardTitle>
+          <CardDescription>
+            Record what you worked on today and your plans for tomorrow.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-700">
+                  Report Date
+                </label>
+                <input
+                  type="date"
+                  value={form.reportDate}
+                  max={todayString()}
+                  disabled={isLoading}
+                  onChange={(e) => handleChange("reportDate", e.target.value)}
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-slate-100"
+                />
+              </div>
+              {isLoading && (
+                <div className="flex items-end text-sm text-slate-400">
+                  Loading report&hellip;
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-4">
+              {textFields.map((field) => (
+                <div className="space-y-2" key={field.key}>
+                  <label className="text-sm font-medium text-slate-700">
+                    {field.label}
+                  </label>
+                  <textarea
+                    value={form[field.key]}
+                    disabled={locked}
+                    onChange={(e) => handleChange(field.key, e.target.value)}
+                    rows={3}
+                    placeholder={field.placeholder}
+                    className="flex h-24 w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-slate-100"
+                  />
+                </div>
+              ))}
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium text-slate-700">
+                    Supporting Links
+                  </label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={locked}
+                    onClick={() => setLinks((prev) => [...prev, { name: "", url: "" }])}
+                  >
+                    <Plus className="h-4 w-4" /> Add link
+                  </Button>
+                </div>
+                {links.length === 0 && (
+                  <p className="text-xs text-slate-400">
+                    Optional links to PRs, documents, or designs.
+                  </p>
+                )}
+                {links.map((link, index) => (
+                  <div key={index} className="flex flex-col md:flex-row gap-2">
+                    <div className="relative flex-1">
+                      <Link2 className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                      <input
+                        value={link.name}
+                        disabled={locked}
+                        placeholder="Label"
+                        onChange={(e) =>
+                          setLinks((prev) =>
+                            prev.map((l, i) =>
+                              i === index ? { ...l, name: e.target.value } : l,
+                            ),
+                          )
+                        }
+                        className="flex h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-slate-100"
+                      />
+                    </div>
+                    <input
+                      value={link.url}
+                      disabled={locked}
+                      placeholder="https://..."
+                      onChange={(e) =>
+                        setLinks((prev) =>
+                          prev.map((l, i) =>
+                            i === index ? { ...l, url: e.target.value } : l,
+                          ),
+                        )
+                      }
+                      className="flex h-10 flex-[2] rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-slate-100"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={locked}
+                      onClick={() =>
+                        setLinks((prev) => prev.filter((_, i) => i !== index))
+                      }
+                    >
+                      <Trash2 className="h-4 w-4 text-red-500" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 pt-4">
+              <Button
+                type="button"
+                onClick={handleSaveDraft}
+                disabled={isSaving || isSubmitting || locked || !hasContent}
+                variant="outline"
+              >
+                <Save className="h-4 w-4" /> {isSaving ? "Saving..." : "Save Draft"}
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitting || isSaving || locked || !hasContent}
+              >
+                {isSubmitting ? (
+                  <>
+                    <Clock className="h-4 w-4 animate-spin" /> Submitting...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" /> Submit Report
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

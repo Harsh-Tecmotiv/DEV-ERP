@@ -1,0 +1,237 @@
+import {
+  Injectable,
+  UnauthorizedException,
+  NotFoundException,
+  ForbiddenException,
+  ConflictException,
+  Logger,
+} from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service";
+import * as argon2 from "argon2";
+import { Role } from "@erp/shared";
+
+export interface InviteUserData {
+  email: string;
+  role: Role;
+  department?: string;
+  reportingManagerId?: string;
+}
+
+@Injectable()
+export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  async login(email: string, password: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException("Invalid email or password");
+    }
+
+    const passwordValid = await argon2.verify(user.passwordHash, password);
+    if (!passwordValid) {
+      throw new UnauthorizedException("Invalid email or password");
+    }
+
+    // Revoke all existing sessions for this user (single session per user)
+    await this.prisma.session.deleteMany({ where: { userId: user.id } });
+
+    const token = this.generateToken();
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+    await this.prisma.session.create({
+      data: { token, userId: user.id, expiresAt },
+    });
+
+    // Update last login
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
+    return { token, user, expiresAt };
+  }
+
+  async logout(token: string) {
+    await this.prisma.session.delete({ where: { token } }).catch(() => {
+      // Session may already be deleted
+    });
+  }
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+
+    const passwordValid = await argon2.verify(user.passwordHash, currentPassword);
+    if (!passwordValid) {
+      throw new UnauthorizedException("Current password is incorrect");
+    }
+
+    const passwordHash = await argon2.hash(newPassword);
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+
+    // Revoke all sessions so user must re-login with new password
+    await this.prisma.session.deleteMany({ where: { userId } });
+  }
+
+  async forgotPassword(email: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+
+    if (!user || !user.isActive) {
+      // Don't reveal whether email exists
+      return;
+    }
+
+    // Invalidate any existing unused reset tokens for this user
+    await this.prisma.passwordResetToken.updateMany({
+      where: { userId: user.id, used: false },
+      data: { used: true },
+    });
+
+    const token = this.generateToken();
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+    await this.prisma.passwordResetToken.create({
+      data: { token, userId: user.id, expiresAt },
+    });
+
+    // In development, log the token to console (no SMTP configured)
+    if (process.env.NODE_ENV !== "production") {
+      this.logger.log(`Password reset token for ${email}: ${token}`);
+    }
+
+    // TODO: Send email via SMTP in production
+  }
+
+  async resetPassword(token: string, newPassword: string) {
+    const resetToken = await this.prisma.passwordResetToken.findUnique({
+      where: { token },
+    });
+
+    if (!resetToken || resetToken.used) {
+      throw new UnauthorizedException("Invalid or expired reset token");
+    }
+
+    if (resetToken.expiresAt < new Date()) {
+      throw new UnauthorizedException("Reset token has expired");
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: resetToken.userId },
+    });
+
+    if (!user || !user.isActive) {
+      throw new NotFoundException("User not found");
+    }
+
+    const passwordHash = await argon2.hash(newPassword);
+
+    // Update password and mark token as used in a transaction
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash },
+      }),
+      this.prisma.passwordResetToken.update({
+        where: { id: resetToken.id },
+        data: { used: true },
+      }),
+    ]);
+
+    // Revoke all sessions
+    await this.prisma.session.deleteMany({ where: { userId: user.id } });
+  }
+
+  async inviteUser(data: InviteUserData, invitedById: string) {
+    const invitedBy = await this.prisma.user.findUnique({
+      where: { id: invitedById },
+    });
+
+    if (!invitedBy || invitedBy.role !== Role.ADMIN) {
+      throw new ForbiddenException("Only Admins can invite users");
+    }
+
+    const existing = await this.prisma.user.findUnique({ where: { email: data.email } });
+    if (existing) {
+      throw new ConflictException("A user with this email already exists");
+    }
+
+    const defaultPassword = this.generateTemporaryPassword();
+    const passwordHash = await argon2.hash(defaultPassword);
+
+    // Determine reporting manager and sub-admin assignment
+    let reportingManagerId: string;
+    let subAdminId: string | null = null;
+
+    if (data.role === Role.SUB_ADMIN) {
+      // Sub-Admin reports to an Admin
+      reportingManagerId = data.reportingManagerId || invitedById;
+    } else {
+      // Employee: assign to Sub-Admin if provided, otherwise directly to Admin
+      reportingManagerId = data.reportingManagerId || invitedById;
+      subAdminId = data.reportingManagerId ? data.reportingManagerId : null;
+    }
+
+    const user = await this.prisma.$transaction(async (tx) => {
+      const createdUser = await tx.user.create({
+        data: {
+          email: data.email,
+          passwordHash,
+          role: data.role,
+          isActive: true,
+          invitedById,
+        },
+      });
+
+      await tx.employeeProfile.create({
+        data: {
+          userId: createdUser.id,
+          employeeId: this.generateEmployeeId(),
+          department: data.department,
+          subAdminId,
+          reportingManagerId,
+        },
+      });
+
+      return createdUser;
+    });
+
+    // In development, log temporary password
+    if (process.env.NODE_ENV !== "production") {
+      this.logger.log(`Temporary password for ${data.email}: ${defaultPassword}`);
+    }
+
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+    };
+  }
+
+  private generateToken(): string {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    return Buffer.from(bytes).toString("hex");
+  }
+
+  private generateTemporaryPassword(): string {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+    let result = "";
+    for (let i = 0; i < 14; i++) {
+      result += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return result;
+  }
+
+  private generateEmployeeId(): string {
+    return `EMP-${Math.floor(1000 + Math.random() * 9000)}`;
+  }
+}

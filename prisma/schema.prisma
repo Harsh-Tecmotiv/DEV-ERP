@@ -1,0 +1,370 @@
+// ERP Personnel — Prisma schema
+// Provider: postgresql (development requires a running PostgreSQL instance)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SUB_ADMIN
+  EMPLOYEE
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum DailyReportStatus {
+  DRAFT
+  SUBMITTED
+  REVIEWED
+}
+
+model User {
+  id                String    @id @default(uuid()) @db.Uuid
+  email             String    @unique
+  passwordHash      String
+  role              Role      @default(EMPLOYEE)
+  isActive          Boolean   @default(true)
+  emailVerified     Boolean   @default(false)
+  avatarUrl         String?
+  notificationPreferences Json? // { email, inApp, push }
+  invitedById       String?   @db.Uuid
+  invitedBy         User?     @relation("Invitations", fields: [invitedById], references: [id])
+  invitedUsers      User[]    @relation("Invitations")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  lastLoginAt       DateTime?
+
+  // Employees reference their reporting manager
+  employeeProfile   EmployeeProfile?
+  // Team members for whom this user is the Sub-Admin
+  teamMembers       EmployeeProfile[] @relation("TeamMembers")
+  // Employees directly managed by this user (as reporting manager)
+  managedEmployees  EmployeeProfile[] @relation("ManagedEmployees")
+  // Tasks created by this user
+  createdTasks      Task[]    @relation("TaskCreator")
+  // Tasks assigned to this user
+  assignedTasks     Task[]    @relation("TaskAssignee")
+  // Daily reports submitted by this user
+  dailyReports      DailyReport[]
+  // Task attachments uploaded by this user
+  taskAttachments   TaskAttachment[]
+  // Task comments authored by this user
+  taskComments      TaskComment[]
+  // Task activities performed by this user
+  taskActivities    TaskActivity[]
+  // Blockers resolved by this user
+  resolvedBlockers  TaskBlocker[] @relation("Resolver")
+  // Sessions (one-to-many; old sessions revoked on new login)
+  sessions              Session[]
+  passwordResetTokens   PasswordResetToken[]
+  // Notifications for this user
+  notifications         Notification[]
+  // Browser push subscriptions (one per device/browser)
+  pushSubscriptions     PushSubscription[]
+  // Audit records where this user is the actor
+  auditLogs             AuditLog[] @relation("AuditActor")
+  // Announcements authored by this user
+  announcements         Announcement[] @relation("AnnouncementAuthor")
+  // Daily report reviews where this user is the reviewer (on ReportReview)
+  reportReviews         ReportReview[] @relation("ReportReviewReviewer")
+  // Daily reports this user reviewed (on DailyReport.reviewedBy)
+  dailyReportsReviewed  DailyReport[] @relation("DailyReportReviewer")
+
+  @@index([role, isActive])
+  @@index([email])
+}
+
+model EmployeeProfile {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @db.Uuid
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeId        String   @unique // e.g. EMP-0001
+  subAdminId        String?  @db.Uuid // null when directly managed by Admin
+  subAdmin          User?    @relation("TeamMembers", fields: [subAdminId], references: [id])
+  reportingManagerId String  @db.Uuid // always set: Admin or Sub-Admin
+  reportingManager  User     @relation("ManagedEmployees", fields: [reportingManagerId], references: [id])
+  department        String?
+  hireDate          DateTime?
+  phone             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([subAdminId])
+  @@index([reportingManagerId])
+}
+
+model Task {
+  id             String       @id @default(uuid()) @db.Uuid
+  taskIdentifier String       @unique // e.g. TASK-0001
+  title          String
+  description    String?
+  status         TaskStatus   @default(TODO)
+  priority       TaskPriority @default(MEDIUM)
+  startDate      DateTime?
+  dueDate        DateTime?
+  completedAt    DateTime?
+  estimatedEffort Decimal?   @db.Decimal(6, 2) // hours
+
+  assigneeId     String @db.Uuid
+  assignee       User   @relation("TaskAssignee", fields: [assigneeId], references: [id])
+
+  createdById    String @db.Uuid
+  createdBy      User   @relation("TaskCreator", fields: [createdById], references: [id])
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  attachments    TaskAttachment[]
+  comments       TaskComment[]
+  activities     TaskActivity[]
+  blockers       TaskBlocker[] @relation("TaskBlocker")
+
+  @@index([assigneeId, status])
+  @@index([createdById])
+  @@index([dueDate])
+  @@index([taskIdentifier])
+}
+
+model TaskAttachment {
+  id          String   @id @default(uuid()) @db.Uuid
+  fileName    String
+  filePath    String
+  fileSize    Int
+  mimeType    String?
+  uploadedAt  DateTime @default(now())
+
+  taskId      String @db.Uuid
+  task        Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  uploadedById String @db.Uuid
+  uploadedBy   User   @relation(fields: [uploadedById], references: [id])
+
+  @@index([taskId])
+}
+
+model TaskComment {
+  id          String   @id @default(uuid()) @db.Uuid
+  content     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  taskId      String @db.Uuid
+  task        Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  authorId    String @db.Uuid
+  author      User   @relation(fields: [authorId], references: [id])
+
+  @@index([taskId])
+  @@index([authorId])
+}
+
+model TaskActivity {
+  id          String   @id @default(uuid()) @db.Uuid
+  action      String   // e.g. "TASK_CREATED", "STATUS_CHANGED", "BLOCKED", "BLOCKER_RESOLVED"
+  metadata    Json?    // structured details about the change
+  createdAt   DateTime @default(now())
+
+  taskId      String @db.Uuid
+  task        Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  actorId     String @db.Uuid
+  actor       User   @relation(fields: [actorId], references: [id])
+
+  @@index([taskId])
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+model TaskBlocker {
+  id            String     @id @default(uuid()) @db.Uuid
+  reason        String     // e.g. "Waiting on API response from team B"
+  blockedByPerson String   // name/email of the person causing the dependency
+  description   String?    // additional description
+  blockedDate   DateTime   @default(now())
+  resolvedDate  DateTime?
+  resolvedById  String?   @db.Uuid
+  resolvedBy    User?     @relation("Resolver", fields: [resolvedById], references: [id])
+
+  taskId        String @db.Uuid
+  task          Task   @relation("TaskBlocker", fields: [taskId], references: [id])
+
+  @@index([taskId])
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  type      String   // e.g. "TASK_BLOCKED", "TASK_ASSIGNED", "BLOCKER_RESOLVED"
+  category  String   @default("SYSTEM") // TASK | REPORT | BLOCKER | ANNOUNCEMENT | ACCOUNT | SYSTEM
+  title     String
+  content   String
+  link      String?  // frontend path to open, e.g. "/tasks/<id>"
+  dedupeKey String?  @unique // suppresses duplicate notifications for the same event
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  userId    String @db.Uuid
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([read])
+  @@index([createdAt])
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId    String @db.Uuid
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model DailyReport {
+  id            String             @id @default(uuid()) @db.Uuid
+  reportDate    DateTime           @default(now())
+  status        DailyReportStatus  @default(DRAFT)
+  submittedAt   DateTime?
+
+  // Detailed report fields
+  content         String?      // free-form summary (legacy)
+  hoursWorked     Decimal?     @db.Decimal(5, 2) // legacy
+  tasksWorkedOn   String?
+  completedWork   String?
+  workInProgress  String?
+  pendingWork     String?
+  blockers        String?
+  plannedWork     String?
+  attachments     Json?              // array of {fileName, filePath, fileSize, mimeType, uploadedAt}
+
+  // Review workflow
+  reviewComment String?
+  reviewedById  String?   @db.Uuid
+  reviewedBy    User?     @relation("DailyReportReviewer", fields: [reviewedById], references: [id])
+  reviewedAt    DateTime?
+  reviews       ReportReview[]
+
+  userId        String @db.Uuid
+  user          User   @relation(fields: [userId], references: [id])
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId, reportDate])
+  @@index([status])
+  @@unique([userId, reportDate])
+}
+
+model ReportReview {
+  id          String   @id @default(uuid()) @db.Uuid
+  action      String   // SUBMITTED | REVIEWED | CLARIFICATION_REQUESTED
+  comment     String?
+  createdAt   DateTime @default(now())
+
+  dailyReportId String @db.Uuid
+  dailyReport   DailyReport @relation(fields: [dailyReportId], references: [id], onDelete: Cascade)
+
+  reviewerId    String @db.Uuid
+  reviewer      User   @relation("ReportReviewReviewer", fields: [reviewerId], references: [id])
+
+  @@index([dailyReportId])
+  @@index([reviewerId])
+  @@index([createdAt])
+}
+
+model Session {
+  id           String   @id @default(uuid()) @db.Uuid
+  token        String   @unique
+  userId       String   @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  ipAddress    String?
+  userAgent    String?
+
+  @@index([token])
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id         String   @id @default(uuid()) @db.Uuid
+  token      String   @unique
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  used       Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([token])
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// Append-only activity trail. The API never exposes update or delete.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  before     Json?
+  after      Json?
+  metadata   Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Announcement {
+  id          String    @id @default(uuid()) @db.Uuid
+  title       String
+  description String
+  audience    String    @default("ALL") // ALL | SUB_ADMINS | EMPLOYEES | TEAM
+  priority    String    @default("NORMAL") // LOW | NORMAL | HIGH
+  publishAt   DateTime  @default(now())
+  expiresAt   DateTime?
+  createdById String    @db.Uuid
+  createdBy   User      @relation("AnnouncementAuthor", fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([audience, publishAt])
+  @@index([createdById])
+}
+
+model SystemSetting {
+  key         String   @id
+  value       Json
+  category    String
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
+}

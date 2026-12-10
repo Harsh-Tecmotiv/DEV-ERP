@@ -1,0 +1,43 @@
+import { NestFactory } from "@nestjs/core";
+import { ValidationPipe, VersioningType } from "@nestjs/common";
+import cookieParser from "cookie-parser";
+import { AppModule } from "./app.module";
+import { HttpExceptionFilter } from "./common/filters/http-exception.filter";
+import { TransformInterceptor } from "./common/interceptors/transform.interceptor";
+import { defaultBodyToObject } from "./common/middleware/default-body.middleware";
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+
+  app.enableCors({
+    origin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
+    credentials: true,
+  });
+
+  app.use(cookieParser());
+  app.use(defaultBodyToObject);
+
+  app.setGlobalPrefix("api");
+  app.enableVersioning({
+    type: VersioningType.URI,
+    defaultVersion: "1",
+  });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: true },
+    }),
+  );
+
+  app.useGlobalFilters(new HttpExceptionFilter());
+  app.useGlobalInterceptors(new TransformInterceptor());
+
+  const port = Number(process.env.PORT) || 4000;
+  await app.listen(port, "0.0.0.0");
+  console.log(`ERP Personnel API listening on :${port}`);
+}
+
+bootstrap();

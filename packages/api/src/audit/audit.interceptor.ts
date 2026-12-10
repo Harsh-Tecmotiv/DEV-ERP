@@ -1,0 +1,76 @@
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+} from "@nestjs/common";
+import { from, Observable } from "rxjs";
+import { map, mergeMap } from "rxjs/operators";
+import { AuditService, sanitizeAuditPayload } from "./audit.service";
+
+const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+
+const ENTITY_NAMES: Record<string, string> = {
+  auth: "Auth",
+  users: "User",
+  profile: "User",
+  tasks: "Task",
+  "daily-reports": "DailyReport",
+  notifications: "Notification",
+  calendar: "Calendar",
+  reports: "Report",
+  audit: "AuditLog",
+  announcements: "Announcement",
+  settings: "SystemSetting",
+};
+
+@Injectable()
+export class AuditInterceptor implements NestInterceptor {
+  constructor(private readonly auditService: AuditService) {}
+
+  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+    const request = context.switchToHttp().getRequest();
+    const method = String(request.method ?? "").toUpperCase();
+
+    if (!MUTATING_METHODS.has(method)) {
+      return next.handle();
+    }
+
+    return next.handle().pipe(
+      mergeMap((data) =>
+        from(this.write(request, data)).pipe(map(() => data)),
+      ),
+    );
+  }
+
+  private async write(request: any, response: any): Promise<void> {
+    try {
+      const actorId =
+        request.user?.id ??
+        response?.user?.id ??
+        response?.data?.user?.id;
+      if (!actorId) return;
+
+      const baseUrl: string = request.baseUrl ?? "";
+      const segment = baseUrl.split("/").filter(Boolean).pop() ?? "";
+      const routePath: string = request.route?.path ?? "";
+      const suffix = routePath === "/" ? "" : routePath;
+
+      await this.auditService.record({
+        actorId,
+        action: `${request.method} ${baseUrl}${suffix}`.trim(),
+        entityType: ENTITY_NAMES[segment] ?? "System",
+        entityId:
+          request.params?.id ??
+          response?.id ??
+          response?.data?.id ??
+          undefined,
+        after: sanitizeAuditPayload(request.body ?? {}),
+        ipAddress: request.ip,
+        userAgent: request.headers?.["user-agent"],
+      });
+    } catch {
+      // Auditing is best-effort and must never fail the request.
+    }
+  }
+}
