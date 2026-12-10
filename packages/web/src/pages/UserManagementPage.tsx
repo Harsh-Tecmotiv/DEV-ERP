@@ -270,7 +270,7 @@ export default function UserManagementPage() {
         onClick={() => !saving && setOpenModal(false)}
       >
         <div
-          className="fixed left-[50%] top-[50%] z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-slate-200 bg-white p-6 shadow-xl"
+          className="fixed left-[50%] top-[50%] z-50 max-h-[90vh] w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-xl sm:w-full sm:p-6"
           onClick={(e) => e.stopPropagation()}
         >
           <form onSubmit={handleSaveUser} className="space-y-4">

@@ -1,12 +1,21 @@
 import { useState } from "react";
-import { Navigate, Outlet } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
+import { CalendarDays, CheckSquare, FileText, LayoutDashboard, Menu } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { TopNav } from "./TopNav";
 import { useAuth } from "@/contexts/AuthContext";
 
+const MOBILE_NAV = [
+  { to: "/dashboard", label: "Home", icon: LayoutDashboard },
+  { to: "/tasks", label: "Tasks", icon: CheckSquare },
+  { to: "/calendar", label: "Calendar", icon: CalendarDays },
+  { to: "/daily-report", label: "Report", icon: FileText },
+];
+
 export default function MainLayout() {
   const { isLoading, isAuthenticated } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const location = useLocation();
 
   if (isLoading) {
     return (
@@ -25,10 +34,44 @@ export default function MainLayout() {
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="md:pl-64">
         <TopNav onMenuClick={() => setSidebarOpen(true)} />
-        <main className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto max-w-[1200px] px-3 py-4 pb-24 sm:px-6 sm:py-6 md:pb-8 lg:px-8 lg:py-8">
           <Outlet />
         </main>
       </div>
+
+      {/* Mobile bottom navigation bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-line bg-white/95 px-2 backdrop-blur-md md:hidden"
+      >
+        {MOBILE_NAV.map((item) => {
+          const Icon = item.icon;
+          const active =
+            location.pathname === item.to ||
+            (item.to === "/dashboard" && location.pathname === "/") ||
+            (item.to !== "/dashboard" && location.pathname.startsWith(item.to));
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium transition-colors ${
+                active ? "text-primary-600" : "text-ink-400 hover:text-ink"
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(true)}
+          className="flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium text-ink-400 hover:text-ink"
+        >
+          <Menu className="h-5 w-5" />
+          <span>More</span>
+        </button>
+      </nav>
     </div>
   );
 }
