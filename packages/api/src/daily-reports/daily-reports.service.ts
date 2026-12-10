@@ -686,6 +686,9 @@ export class DailyReportsService {
       "Blockers",
       "Planned Work",
       "Submitted At",
+      "Review Comment",
+      "Reviewed By",
+      "Reviewed At",
     ];
 
     const rows = reports.map((r: any) => [
@@ -699,6 +702,9 @@ export class DailyReportsService {
       r.blockers || "",
       r.plannedWork || "",
       r.submittedAt || "",
+      r.reviewComment || "",
+      r.reviewedBy?.email || "",
+      r.reviewedAt || "",
     ]);
 
     // Prevent CSV formula injection when the file is opened in a spreadsheet.

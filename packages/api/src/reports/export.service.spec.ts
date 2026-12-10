@@ -95,7 +95,8 @@ describe("ExportService", () => {
     expect(sheet.getRow(1).fill).toEqual(
       expect.objectContaining({ type: "pattern" }),
     );
-    expect(sheet.getRow(2).getCell(6).value).toBeInstanceOf(Date);
+    expect(sheet.getRow(2).getCell(7).value).toBe("admin@erp.test");
+    expect(sheet.getRow(2).getCell(8).value).toBeInstanceOf(Date);
     expect(sheet.getRow(2).getCell(1).value).toBe("TASK-0001");
   });
 

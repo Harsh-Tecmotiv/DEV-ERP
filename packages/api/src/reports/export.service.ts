@@ -35,22 +35,28 @@ const EMPLOYEE_COLUMNS: ExportColumn[] = [
   { header: "Role", key: "role", width: 12 },
   { header: "Active", key: "isActive", width: 8 },
   { header: "Department", key: "department", width: 18 },
+  { header: "Phone", key: "phone", width: 16 },
   { header: "Sub-Admin", key: "subAdmin", width: 28 },
   { header: "Reporting Manager", key: "manager", width: 28 },
   { header: "Hire Date", key: "hireDate", width: 14, numFmt: DATE },
+  { header: "Last Login", key: "lastLoginAt", width: 20, numFmt: DATETIME },
   { header: "Created At", key: "createdAt", width: 20, numFmt: DATETIME },
 ];
 
 const TASK_COLUMNS: ExportColumn[] = [
   { header: "Task ID", key: "taskIdentifier", width: 14 },
   { header: "Title", key: "title", width: 36 },
+  { header: "Description", key: "description", width: 40 },
   { header: "Status", key: "status", width: 14 },
   { header: "Priority", key: "priority", width: 10 },
   { header: "Assignee", key: "assignee", width: 28 },
+  { header: "Created By", key: "createdBy", width: 28 },
   { header: "Due Date", key: "dueDate", width: 14, numFmt: DATE },
   { header: "Start Date", key: "startDate", width: 14, numFmt: DATE },
   { header: "Completed At", key: "completedAt", width: 20, numFmt: DATETIME },
   { header: "Estimated Effort (h)", key: "estimatedEffort", width: 18 },
+  { header: "Blocker Reason", key: "blockerReason", width: 32 },
+  { header: "Blocked By Person", key: "blockedByPerson", width: 24 },
   { header: "Created At", key: "createdAt", width: 20, numFmt: DATETIME },
 ];
 
@@ -67,6 +73,8 @@ const DAILY_REPORT_COLUMNS: ExportColumn[] = [
   { header: "Blockers", key: "blockers", width: 30 },
   { header: "Planned Work", key: "plannedWork", width: 30 },
   { header: "Review Comment", key: "reviewComment", width: 30 },
+  { header: "Reviewed By", key: "reviewedBy", width: 28 },
+  { header: "Reviewed At", key: "reviewedAt", width: 20, numFmt: DATETIME },
 ];
 
 const BLOCKED_TASK_COLUMNS: ExportColumn[] = [
@@ -74,6 +82,8 @@ const BLOCKED_TASK_COLUMNS: ExportColumn[] = [
   { header: "Title", key: "title", width: 36 },
   { header: "Assignee", key: "assignee", width: 28 },
   { header: "Reason", key: "reason", width: 40 },
+  { header: "Blocked By Person", key: "blockedByPerson", width: 24 },
+  { header: "Blocker Description", key: "blockerDescription", width: 40 },
   { header: "Blocked Since", key: "blockedSince", width: 20, numFmt: DATETIME },
   { header: "Resolved", key: "resolved", width: 10 },
 ];
@@ -85,7 +95,9 @@ const TEAM_PROGRESS_COLUMNS: ExportColumn[] = [
   { header: "Pending", key: "pending", width: 10 },
   { header: "Blocked", key: "blocked", width: 10 },
   { header: "Overdue", key: "overdue", width: 10 },
+  { header: "Effort Hours", key: "effortHours", width: 14 },
   { header: "Reports Submitted", key: "reportsSubmitted", width: 18 },
+  { header: "Reports Draft", key: "reportsDraft", width: 14 },
   { header: "Compliance %", key: "complianceRate", width: 14 },
 ];
 
@@ -265,11 +277,13 @@ export class ExportService {
             email: true,
             role: true,
             isActive: true,
+            lastLoginAt: true,
             createdAt: true,
             employeeProfile: {
               select: {
                 employeeId: true,
                 department: true,
+                phone: true,
                 hireDate: true,
                 subAdmin: { select: { email: true } },
                 reportingManager: { select: { email: true } },
@@ -288,11 +302,13 @@ export class ExportService {
             role: user.role,
             isActive: user.isActive,
             department: user.employeeProfile?.department ?? null,
+            phone: user.employeeProfile?.phone ?? null,
             subAdmin: user.employeeProfile?.subAdmin?.email ?? null,
             manager: user.employeeProfile?.reportingManager?.email ?? null,
             hireDate: user.employeeProfile?.hireDate
               ? new Date(user.employeeProfile.hireDate)
               : null,
+            lastLoginAt: user.lastLoginAt ? new Date(user.lastLoginAt) : null,
             createdAt: new Date(user.createdAt),
           })
           .commit();
@@ -326,25 +342,35 @@ export class ExportService {
           include: {
             assignee: { select: { email: true } },
             createdBy: { select: { email: true } },
+            blockers: {
+              where: { resolvedDate: null },
+              orderBy: { blockedDate: "desc" },
+              take: 1,
+            },
           },
           orderBy: { createdAt: "desc" },
           skip,
           take,
         }),
       (task) => {
+        const activeBlocker = task.blockers?.[0];
         sheet
           .addRow({
             taskIdentifier: task.taskIdentifier,
             title: task.title,
+            description: task.description ?? null,
             status: task.status,
             priority: task.priority,
             assignee: task.assignee?.email ?? null,
+            createdBy: task.createdBy?.email ?? null,
             dueDate: task.dueDate ? new Date(task.dueDate) : null,
             startDate: task.startDate ? new Date(task.startDate) : null,
             completedAt: task.completedAt ? new Date(task.completedAt) : null,
             estimatedEffort: task.estimatedEffort
               ? Number(task.estimatedEffort)
               : null,
+            blockerReason: activeBlocker?.reason ?? null,
+            blockedByPerson: activeBlocker?.blockedByPerson ?? null,
             createdAt: new Date(task.createdAt),
           })
           .commit();
@@ -401,7 +427,10 @@ export class ExportService {
       (skip, take) =>
         this.prisma.dailyReport.findMany({
           where,
-          include: { user: { select: { email: true } } },
+          include: {
+            user: { select: { email: true } },
+            reviewedBy: { select: { email: true } },
+          },
           orderBy: { reportDate: "desc" },
           skip,
           take,
@@ -423,6 +452,8 @@ export class ExportService {
             blockers: report.blockers ?? null,
             plannedWork: report.plannedWork ?? null,
             reviewComment: report.reviewComment ?? null,
+            reviewedBy: report.reviewedBy?.email ?? null,
+            reviewedAt: report.reviewedAt ? new Date(report.reviewedAt) : null,
           })
           .commit();
       },
@@ -474,6 +505,8 @@ export class ExportService {
             title: task.title,
             assignee: task.assignee?.email ?? null,
             reason: blocker?.reason ?? null,
+            blockedByPerson: blocker?.blockedByPerson ?? null,
+            blockerDescription: blocker?.description ?? null,
             blockedSince: blocker?.blockedDate
               ? new Date(blocker.blockedDate)
               : null,
@@ -512,7 +545,9 @@ export class ExportService {
           pending: row.pending,
           blocked: row.blocked,
           overdue: row.overdue,
+          effortHours: row.effortHours,
           reportsSubmitted: row.reportsSubmitted,
+          reportsDraft: row.reportsDraft,
           complianceRate: row.complianceRate,
         })
         .commit();
