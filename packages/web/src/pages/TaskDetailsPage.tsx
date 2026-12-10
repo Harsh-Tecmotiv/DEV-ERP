@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { tasksApi } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Card,
   CardContent,
@@ -9,7 +10,8 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { AlertCircle, ArrowLeft, Clock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { AlertCircle, ArrowLeft, Clock, Trash2 } from "lucide-react";
 
 function statusBadge(status: string) {
   switch (status) {
@@ -26,8 +28,13 @@ function statusBadge(status: string) {
 
 export default function TaskDetailsPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [task, setTask] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -71,22 +78,77 @@ export default function TaskDetailsPage() {
     );
   }
 
+  const handleDelete = async () => {
+    if (!task) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await tasksApi.remove(task.id);
+      navigate("/tasks");
+    } catch (err: any) {
+      setDeleteError(err?.message || "Failed to delete task");
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <Link
-          to="/tasks"
-          className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-4 w-4" /> All tasks
-        </Link>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold text-slate-900">{task.title}</h1>
-          {statusBadge(task.status)}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <Link
+            to="/tasks"
+            className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
+          >
+            <ArrowLeft className="h-4 w-4" /> All tasks
+          </Link>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold text-slate-900">{task.title}</h1>
+            {statusBadge(task.status)}
+          </div>
+          <p className="text-sm text-slate-500">
+            {task.taskIdentifier} · {task.priority} priority
+          </p>
         </div>
-        <p className="text-sm text-slate-500">
-          {task.taskIdentifier} · {task.priority} priority
-        </p>
+
+        {user?.role === "ADMIN" ? (
+          confirmDelete ? (
+            <div className="flex flex-col items-end gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
+              <p className="text-xs font-medium text-red-800">
+                Delete this task permanently?
+              </p>
+              {deleteError ? (
+                <p className="text-xs text-red-600">{deleteError}</p>
+              ) : null}
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={deleting}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={deleting}
+                  onClick={() => void handleDelete()}
+                >
+                  {deleting ? "Deleting…" : "Confirm delete"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-red-600 hover:bg-red-50"
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 className="mr-1.5 h-4 w-4" /> Delete task
+            </Button>
+          )
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

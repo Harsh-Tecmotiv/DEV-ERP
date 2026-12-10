@@ -405,6 +405,10 @@ export class TasksService {
       throw new ForbiddenException("You cannot delete this task");
     }
 
+    // TaskBlocker does not have onDelete: Cascade in schema; clean up blockers first.
+    if (this.prisma.taskBlocker?.deleteMany) {
+      await this.prisma.taskBlocker.deleteMany({ where: { taskId: id } });
+    }
     return this.prisma.task.delete({ where: { id } });
   }
 

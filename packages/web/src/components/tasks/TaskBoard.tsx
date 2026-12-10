@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
-import { CalendarDays, GripVertical, Loader2 } from "lucide-react";
+import { CalendarDays, GripVertical, Loader2, Trash2 } from "lucide-react";
 
 interface BoardTask {
   id: string;
@@ -61,9 +61,10 @@ interface TaskBoardProps {
   tasks: BoardTask[];
   movingId: string | null;
   onMove: (taskId: string, status: string) => void;
+  onDelete?: (task: BoardTask) => void;
 }
 
-export function TaskBoard({ tasks, movingId, onMove }: TaskBoardProps) {
+export function TaskBoard({ tasks, movingId, onMove, onDelete }: TaskBoardProps) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overColumn, setOverColumn] = useState<string | null>(null);
 
@@ -145,6 +146,19 @@ export function TaskBoard({ tasks, movingId, onMove }: TaskBoardProps) {
                         <Badge variant={priorityVariant(task.priority)}>
                           {task.priority}
                         </Badge>
+                        {onDelete ? (
+                          <button
+                            type="button"
+                            title="Delete task"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDelete(task);
+                            }}
+                            className="rounded p-0.5 text-ink-300 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        ) : null}
                         {movingId === task.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin text-primary-500" />
                         ) : (

@@ -20,6 +20,7 @@ import {
   LayoutGrid,
   List,
   Plus,
+  Trash2,
 } from "lucide-react";
 
 const PAGE_SIZE = 20;
@@ -68,6 +69,11 @@ export default function TasksPage() {
   const [blockDescription, setBlockDescription] = useState("");
   const [blocking, setBlocking] = useState(false);
   const [blockError, setBlockError] = useState<string | null>(null);
+
+  // Delete task modal state (Admin)
+  const [deletingTask, setDeletingTask] = useState<{ id: string; title: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -182,6 +188,23 @@ export default function TasksPage() {
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!deletingTask) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await tasksApi.remove(deletingTask.id);
+      setDeletingTask(null);
+      await load();
+    } catch (err: any) {
+      setDeleteError(err?.message || "Failed to delete task");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const isAdmin = user?.role === "ADMIN";
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
@@ -282,7 +305,19 @@ export default function TasksPage() {
             ))}
           </div>
         ) : (
-          <TaskBoard tasks={tasks} movingId={movingId} onMove={moveTask} />
+          <TaskBoard
+            tasks={tasks}
+            movingId={movingId}
+            onMove={moveTask}
+            onDelete={
+              isAdmin
+                ? (task) => {
+                    setDeleteError(null);
+                    setDeletingTask({ id: task.id, title: task.title });
+                  }
+                : undefined
+            }
+          />
         )
       ) : (
         <Card>
@@ -322,6 +357,11 @@ export default function TasksPage() {
                       <th className="px-4 py-3 text-left text-xs font-medium uppercase text-slate-400">
                         Due
                       </th>
+                      {isAdmin ? (
+                        <th className="px-4 py-3 text-right text-xs font-medium uppercase text-slate-400">
+                          Actions
+                        </th>
+                      ) : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -355,6 +395,21 @@ export default function TasksPage() {
                             ? new Date(task.dueDate).toLocaleDateString()
                             : "—"}
                         </td>
+                        {isAdmin ? (
+                          <td className="px-4 py-3 text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-red-600 hover:bg-red-50"
+                              onClick={() => {
+                                setDeleteError(null);
+                                setDeletingTask({ id: task.id, title: task.title });
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </td>
+                        ) : null}
                       </tr>
                     ))}
                   </tbody>
@@ -567,6 +622,51 @@ export default function TasksPage() {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Delete Task Confirmation Modal */}
+      {deletingTask ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          onClick={() => !deleting && setDeletingTask(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-semibold text-slate-900">Delete Task</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Are you sure you want to permanently delete{" "}
+              <span className="font-medium text-slate-900">
+                {deletingTask.title}
+              </span>
+              ?
+            </p>
+            {deleteError ? (
+              <div className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">
+                {deleteError}
+              </div>
+            ) : null}
+            <div className="mt-5 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={deleting}
+                onClick={() => setDeletingTask(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={deleting}
+                onClick={() => void handleConfirmDelete()}
+              >
+                {deleting ? "Deleting..." : "Delete task"}
+              </Button>
+            </div>
           </div>
         </div>
       ) : null}
