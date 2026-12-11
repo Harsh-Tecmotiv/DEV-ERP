@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException,
   Logger,
   Optional,
 } from "@nestjs/common";
@@ -89,12 +90,22 @@ export class AuthService {
   }
 
   async forgotPassword(email: string) {
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    const trimmedEmail = email.trim();
+    const user =
+      (await this.prisma.user.findUnique({ where: { email: trimmedEmail } })) ??
+      (trimmedEmail.toLowerCase() !== trimmedEmail
+        ? await this.prisma.user.findUnique({ where: { email: trimmedEmail.toLowerCase() } })
+        : null);
 
-    if (!user || !user.isActive) {
-      // Don't reveal whether email exists
-      return;
+    if (!user) {
+      throw new NotFoundException("User with this email does not exist");
     }
+
+    if (!user.isActive) {
+      throw new BadRequestException("This account is deactivated. Please contact your administrator.");
+    }
+
+    const recipientEmail = user.email;
 
     // Invalidate any existing unused reset tokens for this user
     await this.prisma.passwordResetToken.updateMany({
@@ -129,16 +140,16 @@ export class AuthService {
       // Send in background so slow/blocked SMTP never leaves the HTTP request pending
       void this.emailService
         .sendNotification(
-          email,
+          recipientEmail,
           "ERP Personnel — Password Reset",
           `A password reset was requested for your account.\n\nReset link: ${resetLink}\n\nThis link expires in 15 minutes.`,
           resetHtml,
         )
         .catch((err) => {
-          this.logger.warn(`Failed to send password reset email to ${email}: ${err?.message ?? err}`);
+          this.logger.warn(`Failed to send password reset email to ${recipientEmail}: ${err?.message ?? err}`);
         });
     } else if (process.env.NODE_ENV !== "production") {
-      this.logger.log(`Password reset token for ${email}: ${token}`);
+      this.logger.log(`Password reset token for ${recipientEmail}: ${token}`);
     }
   }
 
