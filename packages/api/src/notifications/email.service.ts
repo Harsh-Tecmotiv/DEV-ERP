@@ -17,6 +17,12 @@ export class EmailService {
   }
 
   private initializeTransporter() {
+    if (process.env.RESEND_API_KEY) {
+      this.logger.log("Resend HTTPS email transport configured");
+    } else if (process.env.BREVO_API_KEY) {
+      this.logger.log("Brevo HTTPS email transport configured");
+    }
+
     const host = process.env.SMTP_HOST;
     const port = Number(process.env.SMTP_PORT) || 587;
     const user = process.env.SMTP_USER;
@@ -33,16 +39,61 @@ export class EmailService {
         socketTimeout: 15_000,
       });
       this.logger.log("SMTP email transport configured");
-    } else {
+    } else if (!process.env.RESEND_API_KEY && !process.env.BREVO_API_KEY) {
       // Development fallback: log emails to console
-      this.logger.warn("SMTP not configured — emails will be logged to console");
+      this.logger.warn("No email transport configured — emails will be logged to console");
     }
   }
 
   async sendNotification(to: string, subject: string, text: string): Promise<void> {
+    const from = process.env.SMTP_FROM ?? "noreply@erp-personnel.internal";
+
+    if (process.env.RESEND_API_KEY) {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ from, to: [to], subject, text }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        const errBody = await res.text();
+        throw new Error(`Resend API error (${res.status}): ${errBody}`);
+      }
+      return;
+    }
+
+    if (process.env.BREVO_API_KEY) {
+      const match = from.match(/^\s*(?:"?([^"<]+)"?\s*)?<([^>]+)>\s*$/);
+      const sender = match
+        ? { ...(match[1]?.trim() ? { name: match[1].trim() } : {}), email: match[2].trim() }
+        : { email: from.trim() };
+      const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "api-key": process.env.BREVO_API_KEY,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          sender,
+          to: [{ email: to }],
+          subject,
+          textContent: text,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        const errBody = await res.text();
+        throw new Error(`Brevo API error (${res.status}): ${errBody}`);
+      }
+      return;
+    }
+
     if (this.transporter) {
       await this.transporter.sendMail({
-        from: process.env.SMTP_FROM ?? "noreply@erp-personnel.internal",
+        from,
         to,
         subject,
         text,
