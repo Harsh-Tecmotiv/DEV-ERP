@@ -17,6 +17,7 @@ import {
 } from "@nestjs/common";
 import { Request } from "express";
 import { from, interval, map, merge, Observable } from "rxjs";
+import { SkipThrottle } from "@nestjs/throttler";
 import { AuthGuard } from "../auth/guards/auth.guard";
 import { Auth } from "../common/decorators/auth.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
@@ -75,6 +76,7 @@ export class NotificationController {
   }
 
   @Sse("stream")
+  @SkipThrottle()
   @UseGuards(AuthGuard)
   stream(@CurrentUser() user: any): Observable<MessageEvent> {
     const initialUnread$ = from(

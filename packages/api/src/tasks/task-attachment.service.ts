@@ -40,13 +40,7 @@ export class TaskAttachmentService {
       throw new NotFoundException("Task not found");
     }
 
-    // Permission: only assignee, creator, or Admin/Sub-Admin with scope can upload
-    if (
-      currentUser.role === Role.EMPLOYEE &&
-      task.assigneeId !== currentUser.id
-    ) {
-      throw new ForbiddenException("You can only attach files to your own tasks");
-    }
+    await assertTaskAccess(this.prisma, task, currentUser);
 
     const attachment = await this.prisma.taskAttachment.create({
       data: {

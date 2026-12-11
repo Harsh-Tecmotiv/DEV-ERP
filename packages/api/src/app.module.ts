@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
+import { APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { configuration, validateConfig } from "./config/configuration";
 import { PrismaModule } from "./prisma/prisma.module";
 import { AuthModule } from "./auth/auth.module";
@@ -14,6 +16,7 @@ import { AuditModule } from "./audit/audit.module";
 import { ProfileModule } from "./profile/profile.module";
 import { SettingsModule } from "./settings/settings.module";
 import { AnnouncementsModule } from "./announcements/announcements.module";
+import { HealthController } from "./health/health.controller";
 
 @Module({
   imports: [
@@ -24,6 +27,12 @@ import { AnnouncementsModule } from "./announcements/announcements.module";
       envFilePath: [".env"],
       expandVariables: true,
     }),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 120,
+      },
+    ]),
     PrismaModule,
     AuthModule,
     UsersModule,
@@ -38,7 +47,7 @@ import { AnnouncementsModule } from "./announcements/announcements.module";
     SettingsModule,
     AnnouncementsModule,
   ],
-  controllers: [],
-  providers: [],
+  controllers: [HealthController],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

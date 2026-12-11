@@ -37,10 +37,7 @@ export class TaskCommentService {
       throw new NotFoundException("Task not found");
     }
 
-    // Permission: only assignee, creator, or Admin/Sub-Admin with scope can comment
-    if (currentUser.role === Role.EMPLOYEE && task.assigneeId !== currentUser.id) {
-      throw new ForbiddenException("You can only comment on your own tasks");
-    }
+    await assertTaskAccess(this.prisma, task, currentUser);
 
     const comment = await this.prisma.taskComment.create({
       data: {

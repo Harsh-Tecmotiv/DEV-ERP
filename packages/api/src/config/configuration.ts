@@ -38,8 +38,8 @@ export function validateConfig(config: Record<string, unknown>) {
   }
 
   if (
-    (config as any).app?.session?.secret === "dev-secret-change-me" &&
-    (config as any).app?.nodeEnv === "production"
+    config.NODE_ENV === "production" &&
+    (!config.SESSION_SECRET || config.SESSION_SECRET === "dev-secret-change-me")
   ) {
     errors.push("SESSION_SECRET must be set in production");
   }
