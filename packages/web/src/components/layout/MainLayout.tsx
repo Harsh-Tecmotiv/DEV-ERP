@@ -1,21 +1,48 @@
 import { useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
-import { CalendarDays, CheckSquare, FileText, LayoutDashboard, Menu } from "lucide-react";
+import {
+  CalendarDays,
+  CheckSquare,
+  FileText,
+  LayoutDashboard,
+  Menu,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { TopNav } from "./TopNav";
 import { useAuth } from "@/contexts/AuthContext";
 
-const MOBILE_NAV = [
-  { to: "/dashboard", label: "Home", icon: LayoutDashboard },
-  { to: "/tasks", label: "Tasks", icon: CheckSquare },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { to: "/daily-report", label: "Report", icon: FileText },
-];
+function getMobileNav(role?: string) {
+  if (role === "ADMIN") {
+    return [
+      { to: "/dashboard", label: "Home", icon: LayoutDashboard },
+      { to: "/users", label: "People", icon: Users },
+      { to: "/tasks", label: "Tasks", icon: CheckSquare },
+      { to: "/calendar", label: "Calendar", icon: CalendarDays },
+    ];
+  }
+  if (role === "SUB_ADMIN") {
+    return [
+      { to: "/dashboard", label: "Home", icon: LayoutDashboard },
+      { to: "/team", label: "Team", icon: ShieldCheck },
+      { to: "/tasks", label: "Tasks", icon: CheckSquare },
+      { to: "/calendar", label: "Calendar", icon: CalendarDays },
+    ];
+  }
+  return [
+    { to: "/dashboard", label: "Home", icon: LayoutDashboard },
+    { to: "/tasks", label: "Tasks", icon: CheckSquare },
+    { to: "/calendar", label: "Calendar", icon: CalendarDays },
+    { to: "/daily-report", label: "Report", icon: FileText },
+  ];
+}
 
 export default function MainLayout() {
-  const { isLoading, isAuthenticated } = useAuth();
+  const { user, isLoading, isAuthenticated } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
+  const mobileNav = getMobileNav(user?.role);
 
   if (isLoading) {
     return (
@@ -44,7 +71,7 @@ export default function MainLayout() {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-line bg-white/95 px-2 backdrop-blur-md md:hidden"
       >
-        {MOBILE_NAV.map((item) => {
+        {mobileNav.map((item) => {
           const Icon = item.icon;
           const active =
             location.pathname === item.to ||

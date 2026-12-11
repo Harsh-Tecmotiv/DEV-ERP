@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { tasksApi } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, ArrowLeft, Clock, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, Ban, CheckCircle2, Clock, Send, Trash2 } from "lucide-react";
 
 function statusBadge(status: string) {
   switch (status) {
@@ -37,25 +37,33 @@ export default function TaskDetailsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Interactive status, blocker, and comment state
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [blockReason, setBlockReason] = useState("");
+  const [blockedByPerson, setBlockedByPerson] = useState("");
+  const [blockDescription, setBlockDescription] = useState("");
+  const [commentText, setCommentText] = useState("");
+  const [postingComment, setPostingComment] = useState(false);
+
+  const reload = useCallback(async () => {
     if (!id) return;
-    let mounted = true;
     setLoading(true);
-    tasksApi
-      .get(id)
-      .then((res) => {
-        if (mounted) setTask(res);
-      })
-      .catch((err: any) => {
-        if (mounted) setError(err?.message || "Failed to load task");
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-    return () => {
-      mounted = false;
-    };
+    setError(null);
+    try {
+      const res = await tasksApi.get(id);
+      setTask(res);
+    } catch (err: any) {
+      setError(err?.message || "Failed to load task");
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
 
   if (loading) {
     return (
@@ -90,6 +98,71 @@ export default function TaskDetailsPage() {
       setDeleting(false);
     }
   };
+
+  const handleStatusChange = async (newStatus: string) => {
+    if (!task) return;
+    setUpdatingStatus(true);
+    setActionError(null);
+    try {
+      if (task.status === "BLOCKED") {
+        await tasksApi.resolveBlocker(task.id);
+        if (newStatus !== "TODO") {
+          await tasksApi.updateStatus(task.id, newStatus);
+        }
+      } else {
+        await tasksApi.updateStatus(task.id, newStatus);
+      }
+      await reload();
+    } catch (err: any) {
+      setActionError(err?.message || "Failed to update task status");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const handleConfirmBlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!task) return;
+    setUpdatingStatus(true);
+    setActionError(null);
+    try {
+      await tasksApi.block(task.id, {
+        reason: blockReason.trim(),
+        blockedByPerson: blockedByPerson.trim(),
+        description: blockDescription.trim() || undefined,
+      });
+      setBlockOpen(false);
+      setBlockReason("");
+      setBlockedByPerson("");
+      setBlockDescription("");
+      await reload();
+    } catch (err: any) {
+      setActionError(err?.message || "Failed to block task");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const handleAddComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!task || !commentText.trim()) return;
+    setPostingComment(true);
+    setActionError(null);
+    try {
+      await tasksApi.addComment(task.id, commentText.trim());
+      setCommentText("");
+      await reload();
+    } catch (err: any) {
+      setActionError(err?.message || "Failed to post comment");
+    } finally {
+      setPostingComment(false);
+    }
+  };
+
+  const canActOnTask =
+    user?.role === "ADMIN" ||
+    user?.role === "SUB_ADMIN" ||
+    task.assigneeId === user?.id;
 
   return (
     <div className="space-y-6">
@@ -150,6 +223,60 @@ export default function TaskDetailsPage() {
           )
         ) : null}
       </div>
+
+      {actionError ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
+          {actionError}
+        </div>
+      ) : null}
+
+      {canActOnTask ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white p-3 shadow-panel">
+          <span className="mr-1 text-xs font-medium text-slate-500">Quick actions:</span>
+          {task.status === "BLOCKED" ? (
+            <Button
+              size="sm"
+              disabled={updatingStatus}
+              onClick={() => void handleStatusChange("TODO")}
+            >
+              <CheckCircle2 className="mr-1.5 h-4 w-4" /> Resolve Blocker
+            </Button>
+          ) : (
+            <>
+              {task.status !== "COMPLETED" ? (
+                <Button
+                  size="sm"
+                  disabled={updatingStatus}
+                  onClick={() => void handleStatusChange("COMPLETED")}
+                >
+                  <CheckCircle2 className="mr-1.5 h-4 w-4" /> Mark Completed
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={updatingStatus}
+                  onClick={() => void handleStatusChange("TODO")}
+                >
+                  Reopen as Pending
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={updatingStatus}
+                className="text-amber-700 hover:bg-amber-50"
+                onClick={() => {
+                  setActionError(null);
+                  setBlockOpen(true);
+                }}
+              >
+                <Ban className="mr-1.5 h-4 w-4" /> Mark Blocked
+              </Button>
+            </>
+          )}
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
@@ -283,7 +410,28 @@ export default function TaskDetailsPage() {
             {task.comments?.length ?? 0} comment(s)
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          {canActOnTask ? (
+            <form onSubmit={handleAddComment} className="flex flex-col gap-2 sm:flex-row">
+              <input
+                type="text"
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                placeholder="Write an update or reply…"
+                className="flex h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                className="h-10"
+                disabled={postingComment || !commentText.trim()}
+              >
+                <Send className="mr-1.5 h-4 w-4" />
+                {postingComment ? "Posting…" : "Comment"}
+              </Button>
+            </form>
+          ) : null}
+
           {task.comments?.length > 0 ? (
             <ul className="space-y-3">
               {task.comments.map((comment: any) => (
@@ -307,6 +455,77 @@ export default function TaskDetailsPage() {
           )}
         </CardContent>
       </Card>
+
+      {blockOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          onClick={() => !updatingStatus && setBlockOpen(false)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-semibold text-slate-900">
+              Mark Task as Blocked
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Provide the dependency details so your manager is notified.
+            </p>
+            <form onSubmit={handleConfirmBlock} className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Reason for blocking
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={blockReason}
+                  onChange={(e) => setBlockReason(e.target.value)}
+                  placeholder="Waiting for API schema approval"
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Blocked by person / team
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={blockedByPerson}
+                  onChange={(e) => setBlockedByPerson(e.target.value)}
+                  placeholder="Backend Team / Jane Doe"
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Additional explanation (optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={blockDescription}
+                  onChange={(e) => setBlockDescription(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={updatingStatus}
+                  onClick={() => setBlockOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={updatingStatus}>
+                  {updatingStatus ? "Blocking…" : "Confirm block"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

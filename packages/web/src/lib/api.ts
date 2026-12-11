@@ -108,7 +108,7 @@ export const authApi = {
     department?: string;
     reportingManagerId?: string;
   }) =>
-    request<{ id: string; email: string; role: Role }>(
+    request<{ id: string; email: string; role: Role; temporaryPassword?: string }>(
       `${API_BASE}/auth/invite`,
       {
         method: "POST",
@@ -219,6 +219,12 @@ export const tasksApi = {
   resolveBlocker: (id: string) =>
     request<any>(`${API_BASE}/tasks/${id}/resolve-blocker`, {
       method: "PATCH",
+    }),
+
+  addComment: (id: string, content: string) =>
+    request<any>(`${API_BASE}/tasks/${id}/comments`, {
+      method: "POST",
+      body: JSON.stringify({ content }),
     }),
 
   remove: (id: string) =>

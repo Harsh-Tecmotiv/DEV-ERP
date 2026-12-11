@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { dailyReportsApi, DailyReport } from "@/lib/api";
+import { dailyReportsApi, DailyReport, tasksApi } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +21,8 @@ import {
   Link2,
   Plus,
   Trash2,
+  Sparkles,
+  History,
 } from "lucide-react";
 
 interface ReportFormData {
@@ -76,6 +78,57 @@ export default function DailyReportPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fillingTasks, setFillingTasks] = useState(false);
+  const [recentReports, setRecentReports] = useState<DailyReport[]>([]);
+
+  const loadRecentReports = useCallback(async () => {
+    if (!user || hasRole("ADMIN") || hasRole("SUB_ADMIN")) return;
+    try {
+      const res = await dailyReportsApi.list({ userId: user.id, limit: 15 });
+      setRecentReports(res.reports || []);
+    } catch {
+      // non-fatal
+    }
+  }, [user, hasRole]);
+
+  useEffect(() => {
+    void loadRecentReports();
+  }, [loadRecentReports]);
+
+  const handleAutoFillFromTasks = async () => {
+    setFillingTasks(true);
+    try {
+      const res = await tasksApi.list({ limit: 50 });
+      const tasks = res.tasks || [];
+      const completed = tasks.filter((t: any) => t.status === "COMPLETED").map((t: any) => `- ${t.taskIdentifier}: ${t.title}`);
+      const inProgress = tasks.filter((t: any) => t.status === "IN_PROGRESS").map((t: any) => `- ${t.taskIdentifier}: ${t.title}`);
+      const pending = tasks.filter((t: any) => t.status === "TODO").map((t: any) => `- ${t.taskIdentifier}: ${t.title}`);
+      const blocked = tasks.filter((t: any) => t.status === "BLOCKED").map((t: any) => `- ${t.taskIdentifier}: ${t.title}`);
+      const allWorked = [...inProgress, ...completed].slice(0, 10);
+
+      setForm((prev) => ({
+        ...prev,
+        tasksWorkedOn: prev.tasksWorkedOn || allWorked.join("\n"),
+        completedWork: prev.completedWork || completed.join("\n"),
+        workInProgress: prev.workInProgress || inProgress.join("\n"),
+        pendingWork: prev.pendingWork || pending.join("\n"),
+        blockers: prev.blockers || blocked.join("\n"),
+      }));
+      toast({
+        title: "Tasks imported",
+        description: "Populated empty fields from your assigned tasks.",
+        type: "success",
+      });
+    } catch (err: any) {
+      toast({
+        title: "Could not load tasks",
+        description: err?.message || "Failed to fetch your tasks.",
+        type: "error",
+      });
+    } finally {
+      setFillingTasks(false);
+    }
+  };
 
   const awaitingClarification =
     report?.reviews?.[0]?.action === "CLARIFICATION_REQUESTED";
@@ -198,6 +251,7 @@ export default function DailyReportPage() {
         type: "success",
       });
       await loadReport(form.reportDate);
+      await loadRecentReports();
     } catch (err: any) {
       toast({
         title: "Submission failed",
@@ -240,19 +294,33 @@ export default function DailyReportPage() {
             Submit your daily work update for {form.reportDate}.
           </p>
         </div>
-        {report && (
-          <Badge
-            variant={
-              report.status === "SUBMITTED"
-                ? "info"
-                : report.status === "REVIEWED"
-                  ? "success"
-                  : "warning"
-            }
-          >
-            {report.status === "DRAFT" ? "Draft" : report.status === "SUBMITTED" ? "Submitted" : "Reviewed"}
-          </Badge>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {!locked ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={fillingTasks || isLoading}
+              onClick={() => void handleAutoFillFromTasks()}
+            >
+              <Sparkles className="mr-1.5 h-4 w-4 text-primary-600" />
+              {fillingTasks ? "Loading tasks…" : "Fill from my tasks"}
+            </Button>
+          ) : null}
+          {report && (
+            <Badge
+              variant={
+                report.status === "SUBMITTED"
+                  ? "info"
+                  : report.status === "REVIEWED"
+                    ? "success"
+                    : "warning"
+              }
+            >
+              {report.status === "DRAFT" ? "Draft" : report.status === "SUBMITTED" ? "Submitted" : "Reviewed"}
+            </Badge>
+          )}
+        </div>
       </div>
 
       {awaitingClarification && (
@@ -424,6 +492,61 @@ export default function DailyReportPage() {
               </Button>
             </div>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <History className="h-4 w-4 text-primary-600" />
+            My Recent Reports
+          </CardTitle>
+          <CardDescription>
+            Tap any date to view or continue editing a draft.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {recentReports.length === 0 ? (
+            <p className="text-sm text-slate-400">No past reports yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {recentReports.map((item) => {
+                const dateKey = toDateInput(item.reportDate);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({ ...prev, reportDate: dateKey }))
+                    }
+                    className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                      form.reportDate === dateKey
+                        ? "border-primary-300 bg-primary-50/50"
+                        : "border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-900">{dateKey}</p>
+                      <p className="truncate text-xs text-slate-500">
+                        {item.completedWork || item.tasksWorkedOn || item.workInProgress || "Draft report"}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        item.status === "REVIEWED"
+                          ? "success"
+                          : item.status === "SUBMITTED"
+                            ? "info"
+                            : "warning"
+                      }
+                    >
+                      {item.status}
+                    </Badge>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Search } from "lucide-react";
+import { Check, Copy, Plus, Search, X } from "lucide-react";
 
 export default function UserManagementPage() {
   const { hasRole } = useAuth();
@@ -31,6 +31,11 @@ export default function UserManagementPage() {
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [createdCredentials, setCreatedCredentials] = useState<{
+    email: string;
+    password: string;
+  } | null>(null);
+  const [copiedPassword, setCopiedPassword] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -95,12 +100,19 @@ export default function UserManagementPage() {
           ...(formManagerId ? { reportingManagerId: formManagerId, subAdminId } : {}),
         });
       } else {
-        await authApi.inviteUser({
+        const invited = await authApi.inviteUser({
           email: formEmail.trim(),
           role: formRole,
           department: formDepartment.trim() || undefined,
           reportingManagerId: formManagerId || undefined,
         });
+        if (invited.temporaryPassword) {
+          setCreatedCredentials({
+            email: invited.email,
+            password: invited.temporaryPassword,
+          });
+          setCopiedPassword(false);
+        }
       }
       setOpenModal(false);
       await loadUsers();
@@ -161,6 +173,47 @@ export default function UserManagementPage() {
         </div>
       )}
 
+      {createdCredentials ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-0.5 text-sm">
+            <p className="font-semibold text-emerald-900">
+              Account created for {createdCredentials.email}
+            </p>
+            <p className="font-mono text-xs text-emerald-800">
+              Temporary password: {createdCredentials.password}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void navigator.clipboard?.writeText(createdCredentials.password);
+                setCopiedPassword(true);
+              }}
+            >
+              {copiedPassword ? (
+                <>
+                  <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" /> Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="mr-1.5 h-3.5 w-3.5" /> Copy password
+                </>
+              )}
+            </Button>
+            <button
+              type="button"
+              aria-label="Dismiss credentials"
+              onClick={() => setCreatedCredentials(null)}
+              className="rounded p-1 text-emerald-700 hover:bg-emerald-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <Card>
         <CardHeader>
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -195,7 +248,63 @@ export default function UserManagementPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          {/* Mobile card list */}
+          <div className="space-y-3 md:hidden">
+            {loading ? (
+              <p className="py-6 text-center text-sm text-slate-400">Loading users...</p>
+            ) : items.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-400">No users found</p>
+            ) : (
+              items.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-900">
+                        {item.email}
+                      </p>
+                      {item.employeeProfile?.department ? (
+                        <p className="text-xs text-slate-500">
+                          {item.employeeProfile.department}
+                        </p>
+                      ) : null}
+                    </div>
+                    <Badge variant={item.isActive ? "success" : "destructive"}>
+                      {item.isActive ? "Active" : "Inactive"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant="outline">
+                      {item.role.charAt(0).toUpperCase() + item.role.slice(1).toLowerCase()}
+                    </Badge>
+                    {item.role !== "ADMIN" ? (
+                      <div className="flex gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditModal(item)}
+                        >
+                          Manage
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={togglingId === item.id}
+                          onClick={() => void handleToggleActive(item)}
+                        >
+                          {item.isActive ? "Deactivate" : "Activate"}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
             <Table>
               <TableHeader>
                 <TableRow>

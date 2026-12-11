@@ -37,7 +37,7 @@ const NAV_GROUPS: NavGroup[] = [
       { label: "Dashboard", href: "/dashboard", icon: Building2, roles: ["ADMIN", "SUB_ADMIN", "EMPLOYEE"] },
       { label: "Calendar", href: "/calendar", icon: Calendar, roles: ["ADMIN", "SUB_ADMIN", "EMPLOYEE"] },
       { label: "Tasks", href: "/tasks", icon: BarChart3, roles: ["ADMIN", "SUB_ADMIN", "EMPLOYEE"] },
-      { label: "Daily Report", href: "/daily-report", icon: FileText, roles: ["ADMIN", "SUB_ADMIN", "EMPLOYEE"] },
+      { label: "Daily Report", href: "/daily-report", icon: FileText, roles: ["EMPLOYEE"] },
       { label: "Team Reports", href: "/daily-reports/manager", icon: ClipboardList, roles: ["ADMIN", "SUB_ADMIN"] },
       { label: "Reporting History", href: "/reports/history", icon: History, roles: ["ADMIN", "SUB_ADMIN"] },
       { label: "Reports", href: "/reports", icon: BarChart3, roles: ["ADMIN", "SUB_ADMIN", "EMPLOYEE"] },
@@ -48,7 +48,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "People",
     items: [
-      { label: "Team", href: "/team", icon: ShieldCheck, roles: ["ADMIN", "SUB_ADMIN"] },
+      { label: "Team", href: "/team", icon: ShieldCheck, roles: ["SUB_ADMIN"] },
       { label: "Users", href: "/users", icon: User, roles: ["ADMIN"] },
     ],
   },
