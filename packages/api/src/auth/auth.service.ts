@@ -109,8 +109,21 @@ export class AuthService {
       data: { token, userId: user.id, expiresAt },
     });
 
-    const appUrl = process.env.APP_URL ?? "http://localhost:5173";
+    const appUrl = (process.env.APP_URL ?? "http://localhost:5173").replace(/\/+$/, "");
     const resetLink = `${appUrl}/reset-password?token=${token}`;
+    const resetHtml = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #111827;">
+        <h2 style="margin: 0 0 12px; font-size: 18px;">ERP Personnel — Password Reset</h2>
+        <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.5;">A password reset was requested for your account.</p>
+        <p style="margin: 0 0 20px;">
+          <a href="${resetLink}" style="display: inline-block; background-color: #2563eb; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 10px 18px; border-radius: 6px;">Reset Password</a>
+        </p>
+        <p style="margin: 0 0 12px; font-size: 13px; color: #4b5563; word-break: break-all;">
+          Or click/copy this link: <a href="${resetLink}" style="color: #2563eb;">${resetLink}</a>
+        </p>
+        <p style="margin: 0; font-size: 12px; color: #6b7280;">This link expires in 15 minutes.</p>
+      </div>
+    `.trim();
 
     if (this.emailService) {
       // Send in background so slow/blocked SMTP never leaves the HTTP request pending
@@ -119,6 +132,7 @@ export class AuthService {
           email,
           "ERP Personnel — Password Reset",
           `A password reset was requested for your account.\n\nReset link: ${resetLink}\n\nThis link expires in 15 minutes.`,
+          resetHtml,
         )
         .catch((err) => {
           this.logger.warn(`Failed to send password reset email to ${email}: ${err?.message ?? err}`);

@@ -45,7 +45,7 @@ export class EmailService {
     }
   }
 
-  async sendNotification(to: string, subject: string, text: string): Promise<void> {
+  async sendNotification(to: string, subject: string, text: string, html?: string): Promise<void> {
     const from = process.env.SMTP_FROM ?? "noreply@erp-personnel.internal";
 
     if (process.env.RESEND_API_KEY) {
@@ -55,7 +55,7 @@ export class EmailService {
           Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ from, to: [to], subject, text }),
+        body: JSON.stringify({ from, to: [to], subject, text, ...(html ? { html } : {}) }),
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) {
@@ -81,6 +81,7 @@ export class EmailService {
           to: [{ email: to }],
           subject,
           textContent: text,
+          ...(html ? { htmlContent: html } : {}),
         }),
         signal: AbortSignal.timeout(10_000),
       });
@@ -97,6 +98,7 @@ export class EmailService {
         to,
         subject,
         text,
+        ...(html ? { html } : {}),
       });
       return;
     }
