@@ -113,7 +113,8 @@ export class AuthService {
     const resetLink = `${appUrl}/reset-password?token=${token}`;
 
     if (this.emailService) {
-      await this.emailService
+      // Send in background so slow/blocked SMTP never leaves the HTTP request pending
+      void this.emailService
         .sendNotification(
           email,
           "ERP Personnel — Password Reset",
