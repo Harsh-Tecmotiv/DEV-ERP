@@ -11,12 +11,19 @@ interface ApiErrorResponse {
 export class ApiError extends Error {
   code: string;
   details?: Record<string, string[]>;
+  payload?: any;
 
-  constructor(message: string, code: string, details?: Record<string, string[]>) {
+  constructor(
+    message: string,
+    code: string,
+    details?: Record<string, string[]>,
+    payload?: any,
+  ) {
     super(message);
     this.name = "ApiError";
     this.code = code;
     this.details = details;
+    this.payload = payload;
   }
 }
 
@@ -36,15 +43,17 @@ async function request<T>(
     let message = `Request failed: ${res.status}`;
     let code = "HTTP_ERROR";
     let details: Record<string, string[]> | undefined;
+    let errPayload: any;
     try {
-      const body = (await res.json()) as ApiErrorResponse;
-      message = body.error?.message || message;
-      code = body.error?.code || code;
+      const body = (await res.json()) as any;
+      errPayload = body;
+      message = body.error?.message || body.message || message;
+      code = body.error?.code || body.code || code;
       details = body.error?.details;
     } catch {
       // ignore parse errors
     }
-    throw new ApiError(message, code, details);
+    throw new ApiError(message, code, details, errPayload);
   }
 
   if (res.status === 204) return undefined as T;
@@ -183,12 +192,17 @@ export const tasksApi = {
   get: (id: string) => request<any>(`${API_BASE}/tasks/${id}`),
 
   create: (data: {
+    projectId: string;
     title: string;
     description?: string;
     status?: string;
     priority?: string;
+    difficultyGrade?: string | null;
+    startDate?: string | null;
     dueDate?: string | null;
     assigneeId: string;
+    acknowledgeWorkloadWarning?: boolean;
+    workloadOverrideReason?: string;
   }) =>
     request<{ task: any }>(`${API_BASE}/tasks`, {
       method: "POST",
@@ -201,10 +215,17 @@ export const tasksApi = {
       body: JSON.stringify(data),
     }),
 
-  updateStatus: (id: string, status: string) =>
+  updateStatus: (
+    id: string,
+    status: string,
+    extra?: {
+      overrideIncompleteSubtasks?: boolean;
+      incompleteSubtasksOverrideReason?: string;
+    },
+  ) =>
     request<any>(`${API_BASE}/tasks/${id}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, ...(extra ?? {}) }),
     }),
 
   block: (
@@ -267,6 +288,12 @@ export interface DailyReport {
   createdAt: string;
   updatedAt: string;
   user?: { id: string; email: string; role?: string };
+  projectId?: string | null;
+  taskId?: string | null;
+  subtaskId?: string | null;
+  project?: { id: string; projectIdentifier: string; name: string } | null;
+  task?: { id: string; taskIdentifier: string; title: string } | null;
+  subtask?: { id: string; subtaskIdentifier: string; title: string } | null;
   reviews?: DailyReportReview[];
 }
 
@@ -333,6 +360,9 @@ export const dailyReportsApi = {
 
   create: (data: {
     reportDate?: string;
+    projectId?: string | null;
+    taskId?: string | null;
+    subtaskId?: string | null;
     tasksWorkedOn?: string;
     completedWork?: string;
     workInProgress?: string;
@@ -350,6 +380,9 @@ export const dailyReportsApi = {
     id: string,
     data: {
       reportDate?: string;
+      projectId?: string | null;
+      taskId?: string | null;
+      subtaskId?: string | null;
       tasksWorkedOn?: string;
       completedWork?: string;
       workInProgress?: string;
@@ -953,4 +986,207 @@ export const announcementsApi = {
     request<{ removed: boolean }>(`${API_BASE}/announcements/${id}`, {
       method: "DELETE",
     }),
+};
+
+export interface ProjectItem {
+  id: string;
+  projectIdentifier: string;
+  name: string;
+  description?: string | null;
+  status: "PLANNING" | "ACTIVE" | "ON_HOLD" | "COMPLETED" | "ARCHIVED";
+  priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  startDate?: string | null;
+  dueDate?: string | null;
+  completedAt?: string | null;
+  archivedAt?: string | null;
+  ownerId: string;
+  createdById: string;
+  owner?: { id: string; email: string; role: string };
+  createdBy?: { id: string; email: string; role: string };
+  members?: Array<{
+    id: string;
+    userId: string;
+    role: string;
+    user: { id: string; email: string; role: string; isActive?: boolean };
+  }>;
+  tasks?: any[];
+  stats?: {
+    totalTasks: number;
+    completedTasks: number;
+    blockedTasks: number;
+    activeTasks: number;
+    progress: number;
+  };
+  _count?: { members: number; tasks: number };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const projectsApi = {
+  list: (params?: { status?: string; priority?: string; search?: string; page?: number; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set("status", params.status);
+    if (params?.priority) qs.set("priority", params.priority);
+    if (params?.search) qs.set("search", params.search);
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    return request<{ projects: ProjectItem[]; total: number; page: number; limit: number }>(
+      `${API_BASE}/projects?${qs.toString()}`,
+    );
+  },
+  get: (id: string) => request<ProjectItem>(`${API_BASE}/projects/${id}`),
+  create: (data: {
+    name: string;
+    description?: string;
+    status?: string;
+    priority?: string;
+    startDate?: string | null;
+    dueDate?: string | null;
+    ownerId?: string;
+    memberIds?: string[];
+  }) =>
+    request<ProjectItem>(`${API_BASE}/projects`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: Record<string, any>) =>
+    request<ProjectItem>(`${API_BASE}/projects/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  addMembers: (id: string, userIds: string[]) =>
+    request<ProjectItem>(`${API_BASE}/projects/${id}/members`, {
+      method: "POST",
+      body: JSON.stringify({ userIds }),
+    }),
+  removeMember: (id: string, userId: string) =>
+    request<{ removed: boolean }>(`${API_BASE}/projects/${id}/members/${userId}`, {
+      method: "DELETE",
+    }),
+  remove: (id: string) =>
+    request<{ deleted: boolean }>(`${API_BASE}/projects/${id}`, {
+      method: "DELETE",
+    }),
+};
+
+export interface SubtaskItem {
+  id: string;
+  subtaskIdentifier: string;
+  taskId: string;
+  title: string;
+  description?: string | null;
+  status: "TODO" | "IN_PROGRESS" | "BLOCKED" | "COMPLETED";
+  priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  difficultyGrade?: "A" | "B" | "C" | "D" | "E" | null;
+  startDate?: string | null;
+  dueDate?: string | null;
+  completedAt?: string | null;
+  assigneeId: string;
+  assignee?: { id: string; email: string; role: string };
+  createdBy?: { id: string; email: string; role: string };
+  _count?: { comments: number };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const subtasksApi = {
+  listByTask: (taskId: string) =>
+    request<SubtaskItem[]>(`${API_BASE}/tasks/${taskId}/subtasks`),
+  create: (taskId: string, data: Record<string, any>) =>
+    request<SubtaskItem>(`${API_BASE}/tasks/${taskId}/subtasks`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: Record<string, any>) =>
+    request<SubtaskItem>(`${API_BASE}/subtasks/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  updateStatus: (id: string, status: string) =>
+    request<SubtaskItem>(`${API_BASE}/subtasks/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+  getComments: (id: string) =>
+    request<any[]>(`${API_BASE}/subtasks/${id}/comments`),
+  addComment: (id: string, content: string) =>
+    request<any>(`${API_BASE}/subtasks/${id}/comments`, {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    }),
+  remove: (id: string) =>
+    request<{ id: string }>(`${API_BASE}/subtasks/${id}`, {
+      method: "DELETE",
+    }),
+};
+
+export interface WorkloadAssessmentResponse {
+  employeeId: string;
+  email: string;
+  role: Role;
+  department: string | null;
+  activeProjectsCount: number;
+  activeTasksCount: number;
+  activeSubtasksCount: number;
+  actionableScore: number;
+  blockedScore: number;
+  totalScore: number;
+  level: "NORMAL" | "HIGH" | "OVERLOADED";
+  overdueCount: number;
+  blockedCount: number;
+  upcomingDeadlinesCount: number;
+  newWorkWeight: number;
+  projectedScore: number;
+  projectedLevel: "NORMAL" | "HIGH" | "OVERLOADED";
+  warningRequired: boolean;
+  overloadWarning: boolean;
+  warningMessage: string | null;
+  thresholds: { normalMax: number; highMax: number };
+}
+
+export const workloadApi = {
+  getConfig: () =>
+    request<{
+      gradeWeights: Record<string, number>;
+      gradeLabels: Record<string, string>;
+      thresholds: { normalMax: number; highMax: number };
+    }>(`${API_BASE}/workload/config`),
+  assess: (params: {
+    assigneeId: string;
+    difficultyGrade?: string | null;
+    excludeTaskId?: string;
+    excludeSubtaskId?: string;
+  }) => {
+    const qs = new URLSearchParams({ assigneeId: params.assigneeId });
+    if (params.difficultyGrade) qs.set("difficultyGrade", params.difficultyGrade);
+    if (params.excludeTaskId) qs.set("excludeTaskId", params.excludeTaskId);
+    if (params.excludeSubtaskId) qs.set("excludeSubtaskId", params.excludeSubtaskId);
+    return request<WorkloadAssessmentResponse>(`${API_BASE}/workload/assess?${qs.toString()}`);
+  },
+  getOverview: () =>
+    request<{
+      config: {
+        gradeWeights: Record<string, number>;
+        gradeLabels: Record<string, string>;
+        thresholds: { normalMax: number; highMax: number };
+      };
+      employees: Array<
+        Omit<
+          WorkloadAssessmentResponse,
+          | "newWorkWeight"
+          | "projectedScore"
+          | "projectedLevel"
+          | "warningRequired"
+          | "overloadWarning"
+          | "warningMessage"
+          | "thresholds"
+        >
+      >;
+      summary: {
+        totalEmployees: number;
+        normalCount: number;
+        highCount: number;
+        overloadedCount: number;
+      };
+    }>(`${API_BASE}/workload/overview`),
 };

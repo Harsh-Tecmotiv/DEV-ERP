@@ -51,6 +51,22 @@ enum EventCategory {
   OTHER
 }
 
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  ARCHIVED
+}
+
+enum DifficultyGrade {
+  A
+  B
+  C
+  D
+  E
+}
+
 model User {
   id                String    @id @default(uuid()) @db.Uuid
   email             String    @unique
@@ -104,6 +120,16 @@ model User {
   dailyReportsReviewed  DailyReport[] @relation("DailyReportReviewer")
   // Calendar events created by this user
   calendarEvents        CalendarEvent[] @relation("CalendarEventCreator")
+  // Projects owned, created, or joined
+  ownedProjects         Project[]       @relation("ProjectOwner")
+  createdProjects       Project[]       @relation("ProjectCreator")
+  projectMemberships    ProjectMember[]
+  // Subtasks
+  createdSubtasks       Subtask[]       @relation("SubtaskCreator")
+  assignedSubtasks      Subtask[]       @relation("SubtaskAssignee")
+  subtaskComments       SubtaskComment[]
+  subtaskAttachments    SubtaskAttachment[]
+  subtaskActivities     SubtaskActivity[]
 
   @@index([role, isActive])
   @@index([email])
@@ -128,36 +154,177 @@ model EmployeeProfile {
   @@index([reportingManagerId])
 }
 
+model Project {
+  id                String        @id @default(uuid()) @db.Uuid
+  projectIdentifier String        @unique // e.g. PRJ-0001
+  name              String
+  description       String?
+  status            ProjectStatus @default(ACTIVE)
+  priority          TaskPriority  @default(MEDIUM)
+  startDate         DateTime?
+  dueDate           DateTime?
+  completedAt       DateTime?
+  archivedAt        DateTime?
+
+  ownerId           String        @db.Uuid
+  owner             User          @relation("ProjectOwner", fields: [ownerId], references: [id])
+
+  createdById       String        @db.Uuid
+  createdBy         User          @relation("ProjectCreator", fields: [createdById], references: [id])
+
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  members           ProjectMember[]
+  tasks             Task[]
+  dailyReports      DailyReport[]
+
+  @@index([status])
+  @@index([ownerId])
+  @@index([createdById])
+  @@index([dueDate])
+}
+
+model ProjectMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @db.Uuid
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   @default("MEMBER") // OWNER | LEAD | MEMBER
+  addedById String?  @db.Uuid
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+}
+
 model Task {
-  id             String       @id @default(uuid()) @db.Uuid
-  taskIdentifier String       @unique // e.g. TASK-0001
+  id             String           @id @default(uuid()) @db.Uuid
+  taskIdentifier String           @unique // e.g. TASK-0001
   title          String
   description    String?
-  status         TaskStatus   @default(TODO)
-  priority       TaskPriority @default(MEDIUM)
+  status         TaskStatus       @default(TODO)
+  priority       TaskPriority     @default(MEDIUM)
+  difficultyGrade DifficultyGrade?
+  workloadOverrideAcknowledged Boolean @default(false)
+  workloadOverrideReason       String?
   startDate      DateTime?
   dueDate        DateTime?
   completedAt    DateTime?
-  estimatedEffort Decimal?   @db.Decimal(6, 2) // hours
+  estimatedEffort Decimal?        @db.Decimal(6, 2) // hours
 
-  assigneeId     String @db.Uuid
-  assignee       User   @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  projectId      String           @db.Uuid
+  project        Project          @relation(fields: [projectId], references: [id])
 
-  createdById    String @db.Uuid
-  createdBy      User   @relation("TaskCreator", fields: [createdById], references: [id])
+  assigneeId     String           @db.Uuid
+  assignee       User             @relation("TaskAssignee", fields: [assigneeId], references: [id])
 
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdById    String           @db.Uuid
+  createdBy      User             @relation("TaskCreator", fields: [createdById], references: [id])
 
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  subtasks       Subtask[]
   attachments    TaskAttachment[]
   comments       TaskComment[]
   activities     TaskActivity[]
-  blockers       TaskBlocker[] @relation("TaskBlocker")
+  blockers       TaskBlocker[]    @relation("TaskBlocker")
+  dailyReports   DailyReport[]
 
+  @@index([projectId])
   @@index([assigneeId, status])
   @@index([createdById])
   @@index([dueDate])
   @@index([taskIdentifier])
+}
+
+model Subtask {
+  id                           String           @id @default(uuid()) @db.Uuid
+  subtaskIdentifier            String           @unique // e.g. SUB-0001
+  title                        String
+  description                  String?
+  status                       TaskStatus       @default(TODO)
+  priority                     TaskPriority     @default(MEDIUM)
+  difficultyGrade              DifficultyGrade?
+  workloadOverrideAcknowledged Boolean          @default(false)
+  workloadOverrideReason       String?
+  startDate                    DateTime?
+  dueDate                      DateTime?
+  completedAt                  DateTime?
+
+  taskId                       String           @db.Uuid
+  task                         Task             @relation(fields: [taskId], references: [id], onDelete: Restrict)
+
+  assigneeId                   String           @db.Uuid
+  assignee                     User             @relation("SubtaskAssignee", fields: [assigneeId], references: [id])
+
+  createdById                  String           @db.Uuid
+  createdBy                    User             @relation("SubtaskCreator", fields: [createdById], references: [id])
+
+  createdAt                    DateTime         @default(now())
+  updatedAt                    DateTime         @updatedAt
+
+  comments                     SubtaskComment[]
+  attachments                  SubtaskAttachment[]
+  activities                   SubtaskActivity[]
+  dailyReports                 DailyReport[]
+
+  @@index([taskId, status])
+  @@index([assigneeId, status])
+  @@index([dueDate])
+}
+
+model SubtaskAttachment {
+  id           String   @id @default(uuid()) @db.Uuid
+  fileName     String
+  filePath     String
+  fileSize     Int
+  mimeType     String?
+  uploadedAt   DateTime @default(now())
+
+  subtaskId    String   @db.Uuid
+  subtask      Subtask  @relation(fields: [subtaskId], references: [id], onDelete: Cascade)
+
+  uploadedById String   @db.Uuid
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+
+  @@index([subtaskId])
+}
+
+model SubtaskComment {
+  id        String   @id @default(uuid()) @db.Uuid
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subtaskId String   @db.Uuid
+  subtask   Subtask  @relation(fields: [subtaskId], references: [id], onDelete: Cascade)
+
+  authorId  String   @db.Uuid
+  author    User     @relation(fields: [authorId], references: [id])
+
+  @@index([subtaskId])
+  @@index([authorId])
+}
+
+model SubtaskActivity {
+  id        String   @id @default(uuid()) @db.Uuid
+  action    String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  subtaskId String   @db.Uuid
+  subtask   Subtask  @relation(fields: [subtaskId], references: [id], onDelete: Cascade)
+
+  actorId   String   @db.Uuid
+  actor     User     @relation(fields: [actorId], references: [id])
+
+  @@index([subtaskId])
+  @@index([actorId])
+  @@index([createdAt])
 }
 
 model TaskAttachment {
@@ -287,11 +454,21 @@ model DailyReport {
   userId        String @db.Uuid
   user          User   @relation(fields: [userId], references: [id])
 
+  projectId     String?  @db.Uuid
+  project       Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  taskId        String?  @db.Uuid
+  task          Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  subtaskId     String?  @db.Uuid
+  subtask       Subtask? @relation(fields: [subtaskId], references: [id], onDelete: SetNull)
+
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   @@index([userId, reportDate])
   @@index([status])
+  @@index([projectId])
+  @@index([taskId])
+  @@index([subtaskId])
   @@unique([userId, reportDate])
 }
 

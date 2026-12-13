@@ -1,6 +1,11 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { z } from "zod";
 import { PrismaService } from "../prisma/prisma.service";
+import {
+  DEFAULT_DIFFICULTY_LABELS,
+  DEFAULT_DIFFICULTY_WEIGHTS,
+  DEFAULT_WORKLOAD_THRESHOLDS,
+} from "@erp/shared";
 
 interface SettingDefinition {
   category: string;
@@ -73,6 +78,36 @@ export const SETTING_DEFINITIONS: Record<string, SettingDefinition> = {
     category: "System",
     defaultValue: "yyyy-mm-dd",
     schema: z.enum(["yyyy-mm-dd", "dd/mm/yyyy", "mm/dd/yyyy"]),
+  },
+  "workload.gradeWeights": {
+    category: "Workload",
+    defaultValue: DEFAULT_DIFFICULTY_WEIGHTS,
+    schema: z.object({
+      A: z.number().min(0).max(100),
+      B: z.number().min(0).max(100),
+      C: z.number().min(0).max(100),
+      D: z.number().min(0).max(100),
+      E: z.number().min(0).max(100),
+    }),
+  },
+  "workload.gradeLabels": {
+    category: "Workload",
+    defaultValue: DEFAULT_DIFFICULTY_LABELS,
+    schema: z.object({
+      A: z.string().min(1).max(50),
+      B: z.string().min(1).max(50),
+      C: z.string().min(1).max(50),
+      D: z.string().min(1).max(50),
+      E: z.string().min(1).max(50),
+    }),
+  },
+  "workload.thresholds": {
+    category: "Workload",
+    defaultValue: DEFAULT_WORKLOAD_THRESHOLDS,
+    schema: z.object({
+      normalMax: z.number().min(1).max(200),
+      highMax: z.number().min(1).max(500),
+    }),
   },
 };
 

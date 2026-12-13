@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, Optional } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { DailyReportStatus, Role, TaskStatus } from "@erp/shared";
+import { DailyReportStatus, ProjectStatus, Role, TaskStatus } from "@erp/shared";
 import { CalendarEventsService } from "./calendar-events.service";
 
 export type CalendarView = "month" | "week" | "day";
@@ -216,7 +216,12 @@ export class CalendarService {
     const { start, end, anchor } = this.resolveRange(filters);
     const scope = await this.resolveScope(currentUser, filters);
 
-    const where: any = { ...scope.taskWhere };
+    const where: any = {
+      ...scope.taskWhere,
+      ...(typeof this.prisma.project?.findMany === "function"
+        ? { project: { status: { not: ProjectStatus.ARCHIVED } } }
+        : {}),
+    };
     if (filters.status) where.status = filters.status;
     if (filters.priority) where.priority = filters.priority;
     where.OR = this.rangeClause(start, end);
@@ -232,6 +237,9 @@ export class CalendarService {
       this.prisma.task.findMany({
         where: {
           ...scope.taskWhere,
+          ...(typeof this.prisma.project?.findMany === "function"
+            ? { project: { status: { not: ProjectStatus.ARCHIVED } } }
+            : {}),
           dueDate: { gt: end },
           status: { not: TaskStatus.COMPLETED },
         },
@@ -260,6 +268,50 @@ export class CalendarService {
     const entries: CalendarEntry[] = tasks.map((t) =>
       this.toTaskEntry(t, anchor),
     );
+
+    if (typeof this.prisma.subtask?.findMany === "function") {
+      const subWhere: any = {
+        ...scope.taskWhere,
+        OR: this.rangeClause(start, end),
+        task: {
+          project: { status: { not: ProjectStatus.ARCHIVED } },
+        },
+      };
+      if (filters.status) subWhere.status = filters.status;
+      if (filters.priority) subWhere.priority = filters.priority;
+
+      const subtasks = await this.prisma.subtask.findMany({
+        where: subWhere,
+        include: { assignee: assigneeSelect },
+        orderBy: [{ dueDate: "asc" }, { priority: "desc" }],
+      });
+      for (const sub of subtasks) {
+        const date = sub.startDate ?? sub.dueDate ?? sub.completedAt;
+        const overdue =
+          !!sub.dueDate &&
+          sub.status !== TaskStatus.COMPLETED &&
+          new Date(sub.dueDate).getTime() < anchor.getTime();
+        entries.push({
+          kind: "TASK",
+          id: sub.id,
+          title: sub.title,
+          date: new Date(date ?? anchor).toISOString(),
+          start: sub.startDate ? new Date(sub.startDate).toISOString() : null,
+          due: sub.dueDate ? new Date(sub.dueDate).toISOString() : null,
+          completedAt: sub.completedAt
+            ? new Date(sub.completedAt).toISOString()
+            : null,
+          status: sub.status,
+          priority: sub.priority,
+          assignee: sub.assignee
+            ? { id: sub.assignee.id, email: sub.assignee.email }
+            : null,
+          taskIdentifier: sub.subtaskIdentifier,
+          href: `/tasks/${sub.taskId}`,
+          overdue,
+        });
+      }
+    }
 
     if (this.calendarEventsService) {
       const lastDay = this.addDays(end, -1);

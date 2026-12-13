@@ -106,6 +106,7 @@ describe("TasksService", () => {
 
       const result = await service.create(
         {
+          projectId: "proj-1",
           title: "New task",
           assigneeId: "emp-1",
           priority: TaskPriority.MEDIUM,
@@ -127,7 +128,7 @@ describe("TasksService", () => {
 
       await expect(
         service.create(
-          { title: "Task", assigneeId: "emp-2" },
+          { projectId: "proj-1", title: "Task", assigneeId: "emp-2" },
           subAdmin,
         ),
       ).rejects.toThrow("not in your team");
@@ -163,7 +164,7 @@ describe("TasksService", () => {
         assignee: { id: "emp-1", email: "emp@erp.test" },
       });
 
-      await service.create({ title: "New task", assigneeId: "emp-1" }, admin);
+      await service.create({ projectId: "proj-1", title: "New task", assigneeId: "emp-1" }, admin);
 
       expect(notificationService.createNotification).toHaveBeenCalledWith(
         expect.objectContaining({

@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { tasksApi, usersApi } from "@/lib/api";
+import {
+  ApiError,
+  ProjectItem,
+  WorkloadAssessmentResponse,
+  projectsApi,
+  tasksApi,
+  usersApi,
+  workloadApi,
+} from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { WorkloadWarningModal } from "@/components/tasks/WorkloadWarningModal";
 import {
   Card,
   CardContent,
@@ -53,14 +62,20 @@ export default function TasksPage() {
 
   // Create task modal state
   const [createOpen, setCreateOpen] = useState(false);
+  const [projectsList, setProjectsList] = useState<ProjectItem[]>([]);
+  const [taskProjectId, setTaskProjectId] = useState("");
   const [assignees, setAssignees] = useState<any[]>([]);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDesc, setTaskDesc] = useState("");
   const [taskPriority, setTaskPriority] = useState("MEDIUM");
+  const [taskDifficulty, setTaskDifficulty] = useState("C");
   const [taskDueDate, setTaskDueDate] = useState("");
   const [taskAssigneeId, setTaskAssigneeId] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [assessment, setAssessment] = useState<WorkloadAssessmentResponse | null>(null);
+  const [warningOpen, setWarningOpen] = useState(false);
+  const [pendingTaskPayload, setPendingTaskPayload] = useState<any>(null);
 
   // Block task modal state
   const [blockingTaskId, setBlockingTaskId] = useState<string | null>(null);
@@ -98,44 +113,115 @@ export default function TasksPage() {
     void load();
   }, [load]);
 
+  const isManager = user?.role === "ADMIN" || user?.role === "SUB_ADMIN";
+
+  useEffect(() => {
+    if (!isManager || !createOpen || !taskAssigneeId) {
+      setAssessment(null);
+      return;
+    }
+    let cancelled = false;
+    workloadApi
+      .assess({ assigneeId: taskAssigneeId, difficultyGrade: taskDifficulty || undefined })
+      .then((res) => {
+        if (!cancelled) setAssessment(res);
+      })
+      .catch(() => {
+        if (!cancelled) setAssessment(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isManager, createOpen, taskAssigneeId, taskDifficulty]);
+
   const openCreateModal = async () => {
     setTaskTitle("");
     setTaskDesc("");
     setTaskPriority("MEDIUM");
+    setTaskDifficulty("C");
     setTaskDueDate("");
     setTaskAssigneeId(user?.id ?? "");
     setCreateError(null);
+    setAssessment(null);
     setCreateOpen(true);
     try {
-      const res = await usersApi.list({ isActive: true, limit: 100 });
-      setAssignees(res.users || []);
-      if (!taskAssigneeId && res.users?.length > 0) {
-        setTaskAssigneeId(user?.role === "EMPLOYEE" ? user.id : res.users[0].id);
+      const [usersRes, projRes] = await Promise.all([
+        usersApi.list({ isActive: true, limit: 100 }),
+        projectsApi.list({ limit: 100 }),
+      ]);
+      setAssignees(usersRes.users || []);
+      if (!taskAssigneeId && usersRes.users?.length > 0) {
+        setTaskAssigneeId(user?.role === "EMPLOYEE" ? user.id : usersRes.users[0].id);
+      }
+      setProjectsList(projRes.projects || []);
+      if (projRes.projects?.length > 0) {
+        setTaskProjectId((prev) => prev || projRes.projects[0].id);
       }
     } catch {
       setAssignees(user ? [user] : []);
     }
   };
 
-  const handleCreateTask = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitCreateTask = async (
+    acknowledgeWorkloadWarning = false,
+    workloadOverrideReason?: string,
+  ) => {
+    if (!taskProjectId) {
+      setCreateError("Please select a project first (create one in Projects if needed).");
+      return;
+    }
+    const payload = pendingTaskPayload ?? {
+      projectId: taskProjectId,
+      title: taskTitle.trim(),
+      description: taskDesc.trim() || undefined,
+      priority: taskPriority,
+      ...(isManager ? { difficultyGrade: taskDifficulty } : {}),
+      dueDate: taskDueDate ? new Date(taskDueDate).toISOString() : null,
+      assigneeId: taskAssigneeId || user?.id || "",
+    };
+
     setCreating(true);
     setCreateError(null);
     try {
       await tasksApi.create({
-        title: taskTitle.trim(),
-        description: taskDesc.trim() || undefined,
-        priority: taskPriority,
-        dueDate: taskDueDate ? new Date(taskDueDate).toISOString() : null,
-        assigneeId: taskAssigneeId || user?.id || "",
+        ...payload,
+        acknowledgeWorkloadWarning,
+        workloadOverrideReason,
       });
+      setWarningOpen(false);
+      setPendingTaskPayload(null);
       setCreateOpen(false);
       await load();
     } catch (err: any) {
-      setCreateError(err?.message || "Failed to create task");
+      if (err instanceof ApiError && err.code === "WORKLOAD_WARNING") {
+        const live = err.payload?.assessment ?? assessment;
+        if (live) setAssessment(live);
+        setPendingTaskPayload(payload);
+        setWarningOpen(true);
+      } else {
+        setCreateError(err?.message || "Failed to create task");
+      }
     } finally {
       setCreating(false);
     }
+  };
+
+  const handleCreateTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isManager && assessment?.warningRequired && !warningOpen) {
+      setPendingTaskPayload({
+        projectId: taskProjectId,
+        title: taskTitle.trim(),
+        description: taskDesc.trim() || undefined,
+        priority: taskPriority,
+        difficultyGrade: taskDifficulty,
+        dueDate: taskDueDate ? new Date(taskDueDate).toISOString() : null,
+        assigneeId: taskAssigneeId || user?.id || "",
+      });
+      setWarningOpen(true);
+      return;
+    }
+    await submitCreateTask(false);
   };
 
   const handleConfirmBlock = async (e: React.FormEvent) => {
@@ -463,6 +549,24 @@ export default function TasksPage() {
               ) : null}
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Project *
+                </label>
+                <select
+                  required
+                  value={taskProjectId}
+                  onChange={(e) => setTaskProjectId(e.target.value)}
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                >
+                  <option value="">Select project...</option>
+                  {projectsList.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.projectIdentifier} · {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
                   Title
                 </label>
                 <input
@@ -514,6 +618,24 @@ export default function TasksPage() {
                   />
                 </div>
               </div>
+              {isManager ? (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Difficulty Grade (Managers Only)
+                  </label>
+                  <select
+                    value={taskDifficulty}
+                    onChange={(e) => setTaskDifficulty(e.target.value)}
+                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  >
+                    <option value="A">A — Very High (5 pts)</option>
+                    <option value="B">B — High (4 pts)</option>
+                    <option value="C">C — Medium (3 pts)</option>
+                    <option value="D">D — Low (2 pts)</option>
+                    <option value="E">E — Very Low (1 pt)</option>
+                  </select>
+                </div>
+              ) : null}
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   Assignee
@@ -531,6 +653,19 @@ export default function TasksPage() {
                   ))}
                 </select>
               </div>
+              {isManager && assessment ? (
+                <div
+                  className={`rounded-lg border p-2.5 text-xs ${
+                    assessment.projectedLevel === "OVERLOADED"
+                      ? "border-red-200 bg-red-50 text-red-700"
+                      : assessment.projectedLevel === "HIGH"
+                        ? "border-amber-200 bg-amber-50 text-amber-700"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  Workload: <strong>{assessment.totalScore} → {assessment.projectedScore} pts</strong> ({assessment.projectedLevel}) · {assessment.activeTasksCount} tasks, {assessment.activeSubtasksCount} subtasks
+                </div>
+              ) : null}
               <div className="flex justify-end gap-2 pt-2">
                 <Button
                   type="button"
@@ -670,6 +805,21 @@ export default function TasksPage() {
           </div>
         </div>
       ) : null}
+      <WorkloadWarningModal
+        open={warningOpen}
+        assessment={assessment}
+        submitting={creating}
+        onAssignAnyway={(reason) => void submitCreateTask(true, reason)}
+        onChooseAnother={() => {
+          setWarningOpen(false);
+          setPendingTaskPayload(null);
+        }}
+        onCancel={() => {
+          setWarningOpen(false);
+          setPendingTaskPayload(null);
+          setCreateOpen(false);
+        }}
+      />
     </div>
   );
 }

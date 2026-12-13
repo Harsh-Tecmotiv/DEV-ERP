@@ -61,6 +61,7 @@ export type EventCategory = (typeof EventCategory)[keyof typeof EventCategory];
 
 export const NotificationCategory = {
   TASK: "TASK",
+  PROJECT: "PROJECT",
   REPORT: "REPORT",
   BLOCKER: "BLOCKER",
   ANNOUNCEMENT: "ANNOUNCEMENT",
@@ -70,6 +71,56 @@ export const NotificationCategory = {
 
 export type NotificationCategory =
   (typeof NotificationCategory)[keyof typeof NotificationCategory];
+
+export const ProjectStatus = {
+  PLANNING: "PLANNING",
+  ACTIVE: "ACTIVE",
+  ON_HOLD: "ON_HOLD",
+  COMPLETED: "COMPLETED",
+  ARCHIVED: "ARCHIVED",
+} as const;
+
+export type ProjectStatus = (typeof ProjectStatus)[keyof typeof ProjectStatus];
+
+export const DifficultyGrade = {
+  A: "A",
+  B: "B",
+  C: "C",
+  D: "D",
+  E: "E",
+} as const;
+
+export type DifficultyGrade =
+  (typeof DifficultyGrade)[keyof typeof DifficultyGrade];
+
+export const WorkloadLevel = {
+  NORMAL: "NORMAL",
+  HIGH: "HIGH",
+  OVERLOADED: "OVERLOADED",
+} as const;
+
+export type WorkloadLevel = (typeof WorkloadLevel)[keyof typeof WorkloadLevel];
+
+export const DEFAULT_DIFFICULTY_WEIGHTS: Record<DifficultyGrade, number> = {
+  A: 5,
+  B: 4,
+  C: 3,
+  D: 2,
+  E: 1,
+};
+
+export const DEFAULT_DIFFICULTY_LABELS: Record<DifficultyGrade, string> = {
+  A: "Very High",
+  B: "High",
+  C: "Medium",
+  D: "Low",
+  E: "Very Low",
+};
+
+export const DEFAULT_WORKLOAD_THRESHOLDS = {
+  normalMax: 7,
+  highMax: 12,
+};
 
 export const ALL_ROLES: Role[] = [Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE];
 
@@ -192,22 +243,79 @@ export const notificationPreferencesSchema = z.object({
   push: z.boolean().optional(),
 });
 
+export const createProjectSchema = z.object({
+  name: z.string().min(1, "Project name is required").max(200),
+  description: z.string().optional(),
+  status: z.enum(["PLANNING", "ACTIVE", "ON_HOLD", "COMPLETED", "ARCHIVED"]).optional(),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+  startDate: z.string().datetime().optional().nullable(),
+  dueDate: z.string().datetime().optional().nullable(),
+  ownerId: z.string().uuid("Invalid project owner").optional(),
+  memberIds: z.array(z.string().uuid()).optional(),
+});
+
+export const updateProjectSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  description: z.string().optional().nullable(),
+  status: z.enum(["PLANNING", "ACTIVE", "ON_HOLD", "COMPLETED", "ARCHIVED"]).optional(),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+  startDate: z.string().datetime().optional().nullable(),
+  dueDate: z.string().datetime().optional().nullable(),
+  ownerId: z.string().uuid("Invalid project owner").optional(),
+});
+
 export const createTaskSchema = z.object({
+  projectId: z.string().uuid("Project is required").optional(),
   title: z.string().min(1, "Title is required").max(200),
   description: z.string().optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+  difficultyGrade: z.enum(["A", "B", "C", "D", "E"]).optional().nullable(),
   dueDate: z.string().datetime().optional().nullable(),
   assigneeId: z.string().uuid("Invalid assignee"),
+  acknowledgeWorkloadWarning: z.boolean().optional(),
+  workloadOverrideReason: z.string().max(500).optional(),
 });
 
 export const updateTaskSchema = z.object({
+  projectId: z.string().uuid("Invalid project").optional(),
   title: z.string().min(1).max(200).optional(),
   description: z.string().optional(),
   status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"]).optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+  difficultyGrade: z.enum(["A", "B", "C", "D", "E"]).optional().nullable(),
   startDate: z.string().datetime().optional().nullable(),
   dueDate: z.string().datetime().optional().nullable(),
   assigneeId: z.string().uuid("Invalid assignee").optional(),
+  acknowledgeWorkloadWarning: z.boolean().optional(),
+  workloadOverrideReason: z.string().max(500).optional(),
+  overrideIncompleteSubtasks: z.boolean().optional(),
+  incompleteSubtasksOverrideReason: z.string().max(500).optional(),
+});
+
+export const createSubtaskSchema = z.object({
+  title: z.string().min(1, "Subtask title is required").max(200),
+  description: z.string().optional(),
+  status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"]).optional(),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+  difficultyGrade: z.enum(["A", "B", "C", "D", "E"]).optional().nullable(),
+  startDate: z.string().datetime().optional().nullable(),
+  dueDate: z.string().datetime().optional().nullable(),
+  assigneeId: z.string().uuid("Invalid assignee"),
+  acknowledgeWorkloadWarning: z.boolean().optional(),
+  workloadOverrideReason: z.string().max(500).optional(),
+});
+
+export const updateSubtaskSchema = z.object({
+  title: z.string().min(1).max(200).optional(),
+  description: z.string().optional().nullable(),
+  status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"]).optional(),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+  difficultyGrade: z.enum(["A", "B", "C", "D", "E"]).optional().nullable(),
+  startDate: z.string().datetime().optional().nullable(),
+  dueDate: z.string().datetime().optional().nullable(),
+  assigneeId: z.string().uuid("Invalid assignee").optional(),
+  acknowledgeWorkloadWarning: z.boolean().optional(),
+  workloadOverrideReason: z.string().max(500).optional(),
 });
 
 export const dailyReportSchema = z.object({

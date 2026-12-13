@@ -78,7 +78,9 @@ describe("DashboardService", () => {
 
       expect(prisma.employeeProfile.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ subAdminId: "sub-1" }),
+          where: {
+            OR: [{ subAdminId: "sub-1" }, { reportingManagerId: "sub-1" }],
+          },
         }),
       );
       expect(result.assignedEmployeeCount).toBe(1);

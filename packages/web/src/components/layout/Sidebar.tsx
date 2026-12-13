@@ -16,6 +16,8 @@ import {
   Megaphone,
   ScrollText,
   Settings,
+  FolderKanban,
+  Gauge,
 } from "lucide-react";
 
 interface NavItem {
@@ -35,8 +37,10 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Workspace",
     items: [
       { label: "Dashboard", href: "/dashboard", icon: Building2, roles: ["ADMIN", "SUB_ADMIN", "EMPLOYEE"] },
-      { label: "Calendar", href: "/calendar", icon: Calendar, roles: ["ADMIN", "SUB_ADMIN", "EMPLOYEE"] },
+      { label: "Projects", href: "/projects", icon: FolderKanban, roles: ["ADMIN", "SUB_ADMIN", "EMPLOYEE"] },
       { label: "Tasks", href: "/tasks", icon: BarChart3, roles: ["ADMIN", "SUB_ADMIN", "EMPLOYEE"] },
+      { label: "Workload", href: "/workload", icon: Gauge, roles: ["ADMIN", "SUB_ADMIN"] },
+      { label: "Calendar", href: "/calendar", icon: Calendar, roles: ["ADMIN", "SUB_ADMIN", "EMPLOYEE"] },
       { label: "Daily Report", href: "/daily-report", icon: FileText, roles: ["EMPLOYEE"] },
       { label: "Team Reports", href: "/daily-reports/manager", icon: ClipboardList, roles: ["ADMIN", "SUB_ADMIN"] },
       { label: "Reporting History", href: "/reports/history", icon: History, roles: ["ADMIN", "SUB_ADMIN"] },

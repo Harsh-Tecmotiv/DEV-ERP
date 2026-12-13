@@ -6,7 +6,9 @@ import { configuration, validateConfig } from "./config/configuration";
 import { PrismaModule } from "./prisma/prisma.module";
 import { AuthModule } from "./auth/auth.module";
 import { UsersModule } from "./users/users.module";
+import { ProjectsModule } from "./projects/projects.module";
 import { TasksModule } from "./tasks/tasks.module";
+import { WorkloadModule } from "./workload/workload.module";
 import { DailyReportsModule } from "./daily-reports/daily-reports.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { NotificationModule } from "./notifications/notification.module";
@@ -36,7 +38,9 @@ import { HealthController } from "./health/health.controller";
     PrismaModule,
     AuthModule,
     UsersModule,
+    ProjectsModule,
     TasksModule,
+    WorkloadModule,
     DailyReportsModule,
     DashboardModule,
     NotificationModule,

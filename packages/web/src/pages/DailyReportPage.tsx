@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { dailyReportsApi, DailyReport, tasksApi } from "@/lib/api";
+import {
+  dailyReportsApi,
+  DailyReport,
+  ProjectItem,
+  projectsApi,
+  SubtaskItem,
+  subtasksApi,
+  tasksApi,
+} from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +35,9 @@ import {
 
 interface ReportFormData {
   reportDate: string;
+  projectId: string;
+  taskId: string;
+  subtaskId: string;
   tasksWorkedOn: string;
   completedWork: string;
   workInProgress: string;
@@ -51,6 +62,9 @@ const todayString = () => toDateInput(new Date());
 
 const emptyForm = (date: string): ReportFormData => ({
   reportDate: date,
+  projectId: "",
+  taskId: "",
+  subtaskId: "",
   tasksWorkedOn: "",
   completedWork: "",
   workInProgress: "",
@@ -80,6 +94,39 @@ export default function DailyReportPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fillingTasks, setFillingTasks] = useState(false);
   const [recentReports, setRecentReports] = useState<DailyReport[]>([]);
+  const [myProjects, setMyProjects] = useState<ProjectItem[]>([]);
+  const [myTasks, setMyTasks] = useState<any[]>([]);
+  const [mySubtasks, setMySubtasks] = useState<SubtaskItem[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    Promise.all([
+      projectsApi.list({ limit: 50 }).catch(() => ({ projects: [] })),
+      tasksApi.list({ limit: 100 }).catch(() => ({ tasks: [] })),
+    ]).then(([projRes, taskRes]) => {
+      setMyProjects(projRes.projects || []);
+      setMyTasks(taskRes.tasks || []);
+    });
+  }, [user]);
+
+  useEffect(() => {
+    if (!form.taskId) {
+      setMySubtasks([]);
+      return;
+    }
+    let cancelled = false;
+    subtasksApi
+      .listByTask(form.taskId)
+      .then((res) => {
+        if (!cancelled) setMySubtasks(res || []);
+      })
+      .catch(() => {
+        if (!cancelled) setMySubtasks([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.taskId]);
 
   const loadRecentReports = useCallback(async () => {
     if (!user || hasRole("ADMIN") || hasRole("SUB_ADMIN")) return;
@@ -158,6 +205,9 @@ export default function DailyReportPage() {
         setReport(details);
         setForm({
           reportDate: toDateInput(details.reportDate),
+          projectId: details.projectId ?? "",
+          taskId: details.taskId ?? "",
+          subtaskId: details.subtaskId ?? "",
           tasksWorkedOn: details.tasksWorkedOn ?? "",
           completedWork: details.completedWork ?? "",
           workInProgress: details.workInProgress ?? "",
@@ -195,6 +245,9 @@ export default function DailyReportPage() {
 
   const payload = () => ({
     reportDate: form.reportDate,
+    projectId: form.projectId || null,
+    taskId: form.taskId || null,
+    subtaskId: form.subtaskId || null,
     // Send blanks too: the API treats a blank value as "clear this field".
     tasksWorkedOn: form.tasksWorkedOn,
     completedWork: form.completedWork,
@@ -382,6 +435,78 @@ export default function DailyReportPage() {
                   Loading report&hellip;
                 </div>
               )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-600">
+                  Project (optional)
+                </label>
+                <select
+                  value={form.projectId}
+                  disabled={locked}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      projectId: e.target.value,
+                      taskId: "",
+                      subtaskId: "",
+                    }))
+                  }
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-100"
+                >
+                  <option value="">None selected</option>
+                  {myProjects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.projectIdentifier} · {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-600">
+                  Task (optional)
+                </label>
+                <select
+                  value={form.taskId}
+                  disabled={locked}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      taskId: e.target.value,
+                      subtaskId: "",
+                    }))
+                  }
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-100"
+                >
+                  <option value="">None selected</option>
+                  {myTasks
+                    .filter((t) => !form.projectId || t.projectId === form.projectId)
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.taskIdentifier} · {t.title}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-600">
+                  Subtask (optional)
+                </label>
+                <select
+                  value={form.subtaskId}
+                  disabled={locked || !form.taskId}
+                  onChange={(e) => handleChange("subtaskId", e.target.value)}
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-100"
+                >
+                  <option value="">None selected</option>
+                  {mySubtasks.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.subtaskIdentifier} · {s.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="space-y-4">

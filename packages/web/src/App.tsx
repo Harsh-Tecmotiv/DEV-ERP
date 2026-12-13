@@ -14,6 +14,9 @@ import ReportsHistoryPage from "@/pages/ReportsHistoryPage";
 import NotificationsPage from "@/pages/NotificationsPage";
 import TasksPage from "@/pages/TasksPage";
 import TaskDetailsPage from "@/pages/TaskDetailsPage";
+import ProjectsPage from "@/pages/ProjectsPage";
+import ProjectDetailsPage from "@/pages/ProjectDetailsPage";
+import WorkloadPage from "@/pages/WorkloadPage";
 import CalendarPage from "@/pages/CalendarPage";
 import ReportsPage from "@/pages/ReportsPage";
 import TeamPage from "@/pages/TeamPage";
@@ -50,6 +53,16 @@ function App() {
           />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="projects/:id" element={<ProjectDetailsPage />} />
+          <Route
+            path="workload"
+            element={
+              <RoleGuard roles={[Role.ADMIN, Role.SUB_ADMIN]}>
+                <WorkloadPage />
+              </RoleGuard>
+            }
+          />
           <Route path="tasks" element={<TasksPage />} />
           <Route path="tasks/:id" element={<TaskDetailsPage />} />
           <Route path="calendar" element={<CalendarPage />} />

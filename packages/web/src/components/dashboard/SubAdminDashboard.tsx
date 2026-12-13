@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { dashboardApi } from "@/lib/api";
 import { Breadcrumb } from "@/components/dashboard/Breadcrumb";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -289,6 +289,77 @@ export default function SubAdminDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Team Projects, Subtasks & Workload */}
+      {(data.projectStats || data.workloadOverview) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {data.projectStats ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Team Projects & Subtasks</CardTitle>
+                  <CardDescription>
+                    {data.projectStats.total} projects · {data.subtaskStats?.completed ?? 0}/{data.subtaskStats?.total ?? 0} subtasks done · {data.overdueTasks ?? 0} overdue
+                  </CardDescription>
+                </div>
+                <Link to="/projects" className="text-xs font-medium text-primary-600 hover:underline">
+                  View projects
+                </Link>
+              </CardHeader>
+              <CardContent className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-lg bg-blue-50 p-2.5">
+                  <div className="text-lg font-bold text-blue-700">{data.projectStats.active ?? 0}</div>
+                  <div className="text-blue-600">Active</div>
+                </div>
+                <div className="rounded-lg bg-amber-50 p-2.5">
+                  <div className="text-lg font-bold text-amber-700">{data.projectStats.onHold ?? 0}</div>
+                  <div className="text-amber-600">On Hold</div>
+                </div>
+                <div className="rounded-lg bg-emerald-50 p-2.5">
+                  <div className="text-lg font-bold text-emerald-700">{data.projectStats.completed ?? 0}</div>
+                  <div className="text-emerald-600">Completed</div>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {data.workloadOverview ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Team Workload</CardTitle>
+                  <CardDescription>
+                    {data.workloadOverview.summary?.totalEmployees ?? 0} team members
+                  </CardDescription>
+                </div>
+                <Link to="/workload" className="text-xs font-medium text-primary-600 hover:underline">
+                  Open workload
+                </Link>
+              </CardHeader>
+              <CardContent className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-lg bg-emerald-50 p-2.5">
+                  <div className="text-lg font-bold text-emerald-700">
+                    {data.workloadOverview.summary?.normalCount ?? 0}
+                  </div>
+                  <div className="text-emerald-600">Normal</div>
+                </div>
+                <div className="rounded-lg bg-amber-50 p-2.5">
+                  <div className="text-lg font-bold text-amber-700">
+                    {data.workloadOverview.summary?.highCount ?? 0}
+                  </div>
+                  <div className="text-amber-600">High</div>
+                </div>
+                <div className="rounded-lg bg-red-50 p-2.5">
+                  <div className="text-lg font-bold text-red-700">
+                    {data.workloadOverview.summary?.overloadedCount ?? 0}
+                  </div>
+                  <div className="text-red-600">Overloaded</div>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

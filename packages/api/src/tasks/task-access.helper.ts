@@ -56,5 +56,15 @@ export async function assertTaskAccess(
     }
   }
 
+  if (currentUser.role === Role.EMPLOYEE && typeof prisma.subtask?.findFirst === "function") {
+    const assignedSubtask = await prisma.subtask.findFirst({
+      where: { taskId: task.id, assigneeId: currentUser.id },
+      select: { id: true },
+    });
+    if (assignedSubtask) {
+      return task;
+    }
+  }
+
   throw new ForbiddenException("You cannot access this task");
 }

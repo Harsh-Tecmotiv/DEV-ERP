@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import {
-  CalendarDays,
   CheckSquare,
   FileText,
+  FolderKanban,
   LayoutDashboard,
   Menu,
   ShieldCheck,
@@ -17,23 +17,23 @@ function getMobileNav(role?: string) {
   if (role === "ADMIN") {
     return [
       { to: "/dashboard", label: "Home", icon: LayoutDashboard },
-      { to: "/users", label: "People", icon: Users },
+      { to: "/projects", label: "Projects", icon: FolderKanban },
       { to: "/tasks", label: "Tasks", icon: CheckSquare },
-      { to: "/calendar", label: "Calendar", icon: CalendarDays },
+      { to: "/users", label: "People", icon: Users },
     ];
   }
   if (role === "SUB_ADMIN") {
     return [
       { to: "/dashboard", label: "Home", icon: LayoutDashboard },
-      { to: "/team", label: "Team", icon: ShieldCheck },
+      { to: "/projects", label: "Projects", icon: FolderKanban },
       { to: "/tasks", label: "Tasks", icon: CheckSquare },
-      { to: "/calendar", label: "Calendar", icon: CalendarDays },
+      { to: "/team", label: "Team", icon: ShieldCheck },
     ];
   }
   return [
     { to: "/dashboard", label: "Home", icon: LayoutDashboard },
+    { to: "/projects", label: "Projects", icon: FolderKanban },
     { to: "/tasks", label: "Tasks", icon: CheckSquare },
-    { to: "/calendar", label: "Calendar", icon: CalendarDays },
     { to: "/daily-report", label: "Report", icon: FileText },
   ];
 }

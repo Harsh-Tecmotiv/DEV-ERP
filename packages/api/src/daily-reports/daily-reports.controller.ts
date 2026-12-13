@@ -17,6 +17,9 @@ import { z } from "zod";
 
 const createDraftSchema = z.object({
   reportDate: z.string().optional(),
+  projectId: z.string().uuid().optional().nullable(),
+  taskId: z.string().uuid().optional().nullable(),
+  subtaskId: z.string().uuid().optional().nullable(),
   tasksWorkedOn: z.string().optional(),
   completedWork: z.string().optional(),
   workInProgress: z.string().optional(),

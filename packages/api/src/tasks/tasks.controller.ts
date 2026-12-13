@@ -22,17 +22,23 @@ import { z } from "zod";
 
 const statusChangeSchema = z.object({
   status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"]),
+  overrideIncompleteSubtasks: z.boolean().optional(),
+  incompleteSubtasksOverrideReason: z.string().max(500).optional(),
 });
 
 const createExtendedTaskSchema = z.object({
+  projectId: z.string().uuid("Project is required"),
   title: z.string().min(1, "Title is required"),
   description: z.string().optional(),
   status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"]).optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+  difficultyGrade: z.enum(["A", "B", "C", "D", "E"]).optional().nullable(),
   startDate: z.string().datetime().optional().nullable(),
   dueDate: z.string().datetime().optional().nullable(),
   estimatedEffort: z.number().positive().optional(),
   assigneeId: z.string().uuid("Invalid assignee"),
+  acknowledgeWorkloadWarning: z.boolean().optional(),
+  workloadOverrideReason: z.string().max(500).optional(),
 });
 
 @Controller("tasks")
@@ -43,6 +49,7 @@ export class TasksController {
   @Auth(Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE)
   async list(@CurrentUser() user: any, @Query() query: any) {
     return this.tasksService.findAll(user, {
+      projectId: query.projectId,
       status: query.status,
       priority: query.priority,
       assigneeId: query.assigneeId,
@@ -84,7 +91,9 @@ export class TasksController {
       return this.tasksService.createExtended(parsed, user);
     }
 
-    const parsed = createTaskSchema.parse(body);
+    const parsed = createTaskSchema
+      .extend({ projectId: z.string().uuid("Project is required") })
+      .parse(body);
     return this.tasksService.create(parsed, user);
   }
 
@@ -97,7 +106,10 @@ export class TasksController {
     @CurrentUser() user: any,
   ) {
     const parsed = statusChangeSchema.parse(body);
-    return this.tasksService.updateStatus(id, parsed.status, user);
+    return this.tasksService.updateStatus(id, parsed.status, user, {
+      overrideIncompleteSubtasks: parsed.overrideIncompleteSubtasks,
+      incompleteSubtasksOverrideReason: parsed.incompleteSubtasksOverrideReason,
+    });
   }
 
   @Patch(":id")

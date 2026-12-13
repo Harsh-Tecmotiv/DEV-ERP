@@ -3,13 +3,19 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
+  Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationService } from "../notifications/notification.service";
+import { WorkloadService } from "../workload/workload.service";
 import { assertTaskAccess } from "./task-access.helper";
+import { assertProjectAccess } from "../projects/project-access.helper";
 import {
   TaskStatus,
   TaskPriority,
+  DifficultyGrade,
+  WorkloadLevel,
   Role,
   NotificationCategory,
 } from "@erp/shared";
@@ -22,6 +28,7 @@ interface CurrentUser {
 }
 
 interface TaskFilters {
+  projectId?: string;
   status?: TaskStatus;
   priority?: TaskPriority;
   assigneeId?: string;
@@ -32,37 +39,111 @@ interface TaskFilters {
 }
 
 interface CreateTaskInput {
+  projectId?: string;
   title: string;
   description?: string;
   status?: TaskStatus;
   priority?: TaskPriority;
+  difficultyGrade?: DifficultyGrade | null;
   dueDate?: string | null;
   assigneeId: string;
+  acknowledgeWorkloadWarning?: boolean;
+  workloadOverrideReason?: string;
 }
 
 interface CreateExtendedTaskInput {
+  projectId?: string;
   title: string;
   description?: string;
   status?: TaskStatus;
   priority?: TaskPriority;
+  difficultyGrade?: DifficultyGrade | null;
   startDate?: string | null;
   dueDate?: string | null;
   estimatedEffort?: number;
   assigneeId: string;
+  acknowledgeWorkloadWarning?: boolean;
+  workloadOverrideReason?: string;
 }
 
 interface UpdateTaskInput {
+  projectId?: string;
   title?: string;
   description?: string;
   status?: TaskStatus;
   priority?: TaskPriority;
+  difficultyGrade?: DifficultyGrade | null;
   startDate?: string | null;
   dueDate?: string | null;
   assigneeId?: string;
+  acknowledgeWorkloadWarning?: boolean;
+  workloadOverrideReason?: string;
+  overrideIncompleteSubtasks?: boolean;
+  incompleteSubtasksOverrideReason?: string;
 }
 
-interface UpdateStatusInput {
-  status: TaskStatus;
+function computeSubtaskStats(subtasks?: Array<{ status: string }>) {
+  if (!subtasks || subtasks.length === 0) {
+    return {
+      total: 0,
+      completed: 0,
+      inProgress: 0,
+      todo: 0,
+      blocked: 0,
+      progress: null as number | null,
+    };
+  }
+  const total = subtasks.length;
+  const completed = subtasks.filter((s) => s.status === TaskStatus.COMPLETED).length;
+  const inProgress = subtasks.filter((s) => s.status === TaskStatus.IN_PROGRESS).length;
+  const blocked = subtasks.filter((s) => s.status === TaskStatus.BLOCKED).length;
+  const todo = subtasks.filter((s) => s.status === TaskStatus.TODO).length;
+  return {
+    total,
+    completed,
+    inProgress,
+    todo,
+    blocked,
+    progress: Math.round((completed / total) * 100),
+  };
+}
+
+const RESTRICTED_TASK_ACTIONS = new Set([
+  "DIFFICULTY_GRADE_CHANGED",
+  "WORKLOAD_OVERRIDE_ACKNOWLEDGED",
+]);
+
+function stripRestrictedTaskFields<T extends Record<string, any>>(
+  task: T,
+  role: Role,
+): T {
+  if (role !== Role.EMPLOYEE) return task;
+  const {
+    difficultyGrade: _dg,
+    workloadOverrideAcknowledged: _woa,
+    workloadOverrideReason: _wor,
+    subtasks,
+    activities,
+    ...rest
+  } = task;
+  const sanitized: any = { ...rest };
+  if (Array.isArray(subtasks)) {
+    sanitized.subtasks = subtasks.map((s: any) => {
+      const {
+        difficultyGrade: _sdg,
+        workloadOverrideAcknowledged: _swoa,
+        workloadOverrideReason: _swor,
+        ...safeSub
+      } = s;
+      return safeSub;
+    });
+  }
+  if (Array.isArray(activities)) {
+    sanitized.activities = activities.filter(
+      (a: any) => !RESTRICTED_TASK_ACTIONS.has(a.action),
+    );
+  }
+  return sanitized as T;
 }
 
 /** Task dates are day-level: store them as local midnight, like daily reports. */
@@ -78,6 +159,7 @@ export class TasksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationService: NotificationService,
+    @Optional() private readonly workloadService?: WorkloadService,
   ) {}
 
   async findAll(currentUser: CurrentUser, filters: TaskFilters = {}) {
@@ -110,23 +192,29 @@ export class TasksService {
         where.assigneeId = { in: [...allowedIds] };
       }
     } else if (currentUser.role === Role.EMPLOYEE) {
-      where.assigneeId = currentUser.id;
+      where.OR = [
+        { assigneeId: currentUser.id },
+        { subtasks: { some: { assigneeId: currentUser.id } } },
+      ];
     }
     // Admin sees all (no restriction)
 
+    if (filters.projectId) where.projectId = filters.projectId;
     if (filters.status) where.status = filters.status;
     if (filters.priority) where.priority = filters.priority;
     if (filters.assigneeId && currentUser.role !== Role.SUB_ADMIN)
       where.assigneeId = filters.assigneeId;
     if (filters.createdById) where.createdById = filters.createdById;
 
-    const [tasks, total] = await this.prisma.$transaction([
+    const [rawTasks, total] = await this.prisma.$transaction([
       this.prisma.task.findMany({
         where,
         include: {
+          project: { select: { id: true, projectIdentifier: true, name: true, status: true } },
           assignee: { select: { id: true, email: true, role: true } },
           createdBy: { select: { id: true, email: true, role: true } },
           blockers: { where: { resolvedDate: null }, take: 1 },
+          subtasks: { select: { id: true, status: true } },
         },
         orderBy: { updatedAt: "desc" },
         skip: ((filters.page ?? 1) - 1) * (filters.limit ?? 20),
@@ -134,6 +222,16 @@ export class TasksService {
       }),
       this.prisma.task.count({ where }),
     ]);
+
+    const tasks = rawTasks.map((t: any) =>
+      stripRestrictedTaskFields(
+        {
+          ...t,
+          subtaskStats: computeSubtaskStats(t.subtasks),
+        },
+        currentUser.role,
+      ),
+    );
 
     return {
       tasks,
@@ -147,8 +245,16 @@ export class TasksService {
     const task = await this.prisma.task.findUnique({
       where: { id },
       include: {
+        project: { select: { id: true, projectIdentifier: true, name: true, status: true } },
         assignee: { select: { id: true, email: true, role: true } },
         createdBy: { select: { id: true, email: true, role: true } },
+        subtasks: {
+          orderBy: { createdAt: "asc" },
+          include: {
+            assignee: { select: { id: true, email: true, role: true } },
+            createdBy: { select: { id: true, email: true, role: true } },
+          },
+        },
         blockers: { orderBy: { blockedDate: "desc" }, take: 1 },
         attachments: {
           orderBy: { uploadedAt: "desc" },
@@ -173,7 +279,13 @@ export class TasksService {
 
     await this.checkTaskAccess(currentUser, task);
 
-    return task;
+    return stripRestrictedTaskFields(
+      {
+        ...task,
+        subtaskStats: computeSubtaskStats((task as any).subtasks),
+      },
+      currentUser.role,
+    );
   }
 
   private fallbackCounter = 0;
@@ -191,41 +303,133 @@ export class TasksService {
     return `TASK-${String(nextNum).padStart(4, "0")}`;
   }
 
+  private async validateProjectForTask(
+    projectId: string | undefined,
+    currentUser: CurrentUser,
+  ): Promise<string> {
+    if (!projectId) {
+      throw new BadRequestException("A valid projectId is required to create a task");
+    }
+    if (typeof this.prisma.project?.findUnique === "function") {
+      await assertProjectAccess(this.prisma, projectId, currentUser);
+    }
+    return projectId;
+  }
+
+  private async enforceWorkloadCheck(
+    assigneeId: string,
+    currentUser: CurrentUser,
+    options: {
+      difficultyGrade?: DifficultyGrade | null;
+      excludeTaskId?: string;
+      acknowledgeWorkloadWarning?: boolean;
+    },
+  ) {
+    if (!this.workloadService || currentUser.role === Role.EMPLOYEE) return;
+    const assessment = await this.workloadService.assessAssignment(
+      assigneeId,
+      currentUser,
+      {
+        difficultyGrade: options.difficultyGrade,
+        excludeTaskId: options.excludeTaskId,
+      },
+    );
+    if (
+      assessment.projectedLevel === WorkloadLevel.OVERLOADED &&
+      !options.acknowledgeWorkloadWarning
+    ) {
+      throw new ConflictException({
+        code: "WORKLOAD_WARNING",
+        message:
+          assessment.warningMessage ??
+          "Employee workload exceeds the overload threshold",
+        assessment,
+      });
+    }
+  }
+
   async create(data: CreateTaskInput, currentUser: CurrentUser) {
+    if (currentUser.role === Role.EMPLOYEE && data.difficultyGrade) {
+      throw new ForbiddenException("Employees cannot set task difficulty grades");
+    }
+    const projectId = await this.validateProjectForTask(data.projectId, currentUser);
     await this.validateAssignee(data.assigneeId, currentUser);
+    await this.enforceWorkloadCheck(data.assigneeId, currentUser, {
+      difficultyGrade: data.difficultyGrade,
+      acknowledgeWorkloadWarning: data.acknowledgeWorkloadWarning,
+    });
 
     const created = await this.prisma.task.create({
       data: {
         taskIdentifier: await this.nextTaskIdentifier(),
+        projectId,
         title: data.title,
         description: data.description,
         status: data.status ?? TaskStatus.TODO,
         priority: data.priority ?? TaskPriority.MEDIUM,
+        ...(data.difficultyGrade !== undefined && {
+          difficultyGrade: data.difficultyGrade,
+        }),
+        ...(data.acknowledgeWorkloadWarning && {
+          workloadOverrideAcknowledged: true,
+          workloadOverrideReason: data.workloadOverrideReason?.trim() || null,
+        }),
         dueDate: toLocalMidnight(data.dueDate),
         assigneeId: data.assigneeId,
         createdById: currentUser.id,
       },
       include: {
+        project: { select: { id: true, projectIdentifier: true, name: true, status: true } },
         assignee: { select: { id: true, email: true, role: true } },
         createdBy: { select: { id: true, email: true, role: true } },
       },
     });
 
+    if (data.acknowledgeWorkloadWarning && this.prisma.taskActivity?.create) {
+      await this.prisma.taskActivity.create({
+        data: {
+          taskId: created.id,
+          action: "WORKLOAD_OVERRIDE_ACKNOWLEDGED",
+          actorId: currentUser.id,
+          metadata: {
+            assigneeId: data.assigneeId,
+            reason: data.workloadOverrideReason ?? null,
+          },
+        },
+      });
+    }
+
     await this.notifyTaskAssigned(created, currentUser);
 
-    return created;
+    return stripRestrictedTaskFields(created, currentUser.role);
   }
 
   async createExtended(data: CreateExtendedTaskInput, currentUser: CurrentUser) {
+    if (currentUser.role === Role.EMPLOYEE && data.difficultyGrade) {
+      throw new ForbiddenException("Employees cannot set task difficulty grades");
+    }
+    const projectId = await this.validateProjectForTask(data.projectId, currentUser);
     await this.validateAssignee(data.assigneeId, currentUser);
+    await this.enforceWorkloadCheck(data.assigneeId, currentUser, {
+      difficultyGrade: data.difficultyGrade,
+      acknowledgeWorkloadWarning: data.acknowledgeWorkloadWarning,
+    });
 
     const created = await this.prisma.task.create({
       data: {
         taskIdentifier: await this.nextTaskIdentifier(),
+        projectId,
         title: data.title,
         description: data.description,
         status: data.status ?? TaskStatus.TODO,
         priority: data.priority ?? TaskPriority.MEDIUM,
+        ...(data.difficultyGrade !== undefined && {
+          difficultyGrade: data.difficultyGrade,
+        }),
+        ...(data.acknowledgeWorkloadWarning && {
+          workloadOverrideAcknowledged: true,
+          workloadOverrideReason: data.workloadOverrideReason?.trim() || null,
+        }),
         startDate: toLocalMidnight(data.startDate),
         dueDate: toLocalMidnight(data.dueDate),
         estimatedEffort: data.estimatedEffort || null,
@@ -233,14 +437,64 @@ export class TasksService {
         createdById: currentUser.id,
       },
       include: {
+        project: { select: { id: true, projectIdentifier: true, name: true, status: true } },
         assignee: { select: { id: true, email: true, role: true } },
         createdBy: { select: { id: true, email: true, role: true } },
       },
     });
 
+    if (data.acknowledgeWorkloadWarning && this.prisma.taskActivity?.create) {
+      await this.prisma.taskActivity.create({
+        data: {
+          taskId: created.id,
+          action: "WORKLOAD_OVERRIDE_ACKNOWLEDGED",
+          actorId: currentUser.id,
+          metadata: {
+            assigneeId: data.assigneeId,
+            reason: data.workloadOverrideReason ?? null,
+          },
+        },
+      });
+    }
+
     await this.notifyTaskAssigned(created, currentUser);
 
-    return created;
+    return stripRestrictedTaskFields(created, currentUser.role);
+  }
+
+  private async guardIncompleteSubtasksOnComplete(
+    taskId: string,
+    currentUser: CurrentUser,
+    override?: boolean,
+    reason?: string,
+  ) {
+    if (typeof this.prisma.subtask?.count !== "function") return;
+    const incompleteCount = await this.prisma.subtask.count({
+      where: { taskId, status: { not: TaskStatus.COMPLETED } },
+    });
+    if (incompleteCount === 0) return;
+
+    if (
+      currentUser.role !== Role.EMPLOYEE &&
+      override === true &&
+      reason?.trim()
+    ) {
+      if (this.prisma.taskActivity?.create) {
+        await this.prisma.taskActivity.create({
+          data: {
+            taskId,
+            action: "COMPLETED_WITH_INCOMPLETE_SUBTASKS",
+            actorId: currentUser.id,
+            metadata: { incompleteCount, reason: reason.trim() },
+          },
+        });
+      }
+      return;
+    }
+
+    throw new BadRequestException(
+      `Cannot complete task while ${incompleteCount} subtask(s) remain incomplete`,
+    );
   }
 
   async update(id: string, data: UpdateTaskInput, currentUser: CurrentUser) {
@@ -269,6 +523,26 @@ export class TasksService {
 
     if (assigneeChanged) {
       await this.validateAssignee(data.assigneeId!, currentUser);
+      await this.enforceWorkloadCheck(data.assigneeId!, currentUser, {
+        difficultyGrade:
+          data.difficultyGrade !== undefined
+            ? data.difficultyGrade
+            : (task.difficultyGrade as DifficultyGrade | null),
+        excludeTaskId: id,
+        acknowledgeWorkloadWarning: data.acknowledgeWorkloadWarning,
+      });
+    }
+
+    if (
+      data.status === TaskStatus.COMPLETED &&
+      task.status !== TaskStatus.COMPLETED
+    ) {
+      await this.guardIncompleteSubtasksOnComplete(
+        id,
+        currentUser,
+        data.overrideIncompleteSubtasks,
+        data.incompleteSubtasksOverrideReason,
+      );
     }
 
     const sameDay = (a?: Date | string | null, b?: Date | string | null) => {
@@ -286,15 +560,26 @@ export class TasksService {
 
     const dueDateChanged =
       data.dueDate !== undefined && !sameDay(data.dueDate, task.dueDate);
+    const gradeChanged =
+      data.difficultyGrade !== undefined &&
+      data.difficultyGrade !== task.difficultyGrade;
 
     const updated = await this.prisma.task.update({
       where: { id },
       data: {
+        ...(data.projectId !== undefined && { projectId: data.projectId }),
         ...(data.title !== undefined && { title: data.title }),
         ...(data.description !== undefined && { description: data.description }),
         ...(data.status !== undefined && { status: data.status }),
         ...(data.priority !== undefined && { priority: data.priority }),
+        ...(data.difficultyGrade !== undefined && {
+          difficultyGrade: data.difficultyGrade,
+        }),
         ...(data.assigneeId !== undefined && { assigneeId: data.assigneeId }),
+        ...(data.acknowledgeWorkloadWarning && {
+          workloadOverrideAcknowledged: true,
+          workloadOverrideReason: data.workloadOverrideReason?.trim() || null,
+        }),
         ...(data.startDate !== undefined && {
           startDate: toLocalMidnight(data.startDate),
         }),
@@ -309,10 +594,25 @@ export class TasksService {
           : {}),
       },
       include: {
+        project: { select: { id: true, projectIdentifier: true, name: true, status: true } },
         assignee: { select: { id: true, email: true, role: true } },
         createdBy: { select: { id: true, email: true, role: true } },
       },
     });
+
+    if (gradeChanged && this.prisma.taskActivity?.create) {
+      await this.prisma.taskActivity.create({
+        data: {
+          taskId: id,
+          action: "DIFFICULTY_GRADE_CHANGED",
+          actorId: currentUser.id,
+          metadata: {
+            previousGrade: task.difficultyGrade,
+            newGrade: data.difficultyGrade,
+          },
+        },
+      });
+    }
 
     if (assigneeChanged) {
       await this.notifyTaskReassigned(updated, task.assigneeId, currentUser);
@@ -329,10 +629,18 @@ export class TasksService {
       await this.notifyTaskCompleted(updated, currentUser);
     }
 
-    return updated;
+    return stripRestrictedTaskFields(updated, currentUser.role);
   }
 
-  async updateStatus(id: string, status: TaskStatus, currentUser: CurrentUser) {
+  async updateStatus(
+    id: string,
+    status: TaskStatus,
+    currentUser: CurrentUser,
+    options?: {
+      overrideIncompleteSubtasks?: boolean;
+      incompleteSubtasksOverrideReason?: string;
+    },
+  ) {
     if (status === TaskStatus.BLOCKED) {
       throw new BadRequestException(
         "Blocking a task requires a reason and blockedByPerson via /tasks/:id/block",
@@ -352,6 +660,15 @@ export class TasksService {
       throw new ForbiddenException("You can only update your own tasks");
     }
 
+    if (status === TaskStatus.COMPLETED && task.status !== TaskStatus.COMPLETED) {
+      await this.guardIncompleteSubtasksOnComplete(
+        id,
+        currentUser,
+        options?.overrideIncompleteSubtasks,
+        options?.incompleteSubtasksOverrideReason,
+      );
+    }
+
     const updateData: any = { status };
 
     // Set completedAt when completing, clear when moving away
@@ -366,6 +683,7 @@ export class TasksService {
         where: { id },
         data: updateData,
         include: {
+          project: { select: { id: true, projectIdentifier: true, name: true, status: true } },
           assignee: { select: { id: true, email: true, role: true } },
           createdBy: { select: { id: true, email: true, role: true } },
         },
@@ -387,7 +705,7 @@ export class TasksService {
       await this.notifyTaskCompleted(updatedTask, currentUser);
     }
 
-    return updatedTask;
+    return stripRestrictedTaskFields(updatedTask, currentUser.role);
   }
 
   async remove(id: string, currentUser: CurrentUser) {
@@ -405,6 +723,15 @@ export class TasksService {
       throw new ForbiddenException("You cannot delete this task");
     }
 
+    if (typeof this.prisma.subtask?.count === "function") {
+      const subtasksCount = await this.prisma.subtask.count({ where: { taskId: id } });
+      if (subtasksCount > 0) {
+        throw new BadRequestException(
+          "Cannot delete a task that has subtasks. Complete or remove subtasks first.",
+        );
+      }
+    }
+
     // TaskBlocker does not have onDelete: Cascade in schema; clean up blockers first.
     if (this.prisma.taskBlocker?.deleteMany) {
       await this.prisma.taskBlocker.deleteMany({ where: { taskId: id } });
@@ -414,13 +741,17 @@ export class TasksService {
 
   async getActivities(taskId: string, currentUser: CurrentUser) {
     await assertTaskAccess(this.prisma, taskId, currentUser);
-    return this.prisma.taskActivity.findMany({
+    const activities = await this.prisma.taskActivity.findMany({
       where: { taskId },
       orderBy: { createdAt: "desc" },
       include: {
         actor: { select: { id: true, email: true, role: true } },
       },
     });
+    if (currentUser.role === Role.EMPLOYEE) {
+      return activities.filter((a) => !RESTRICTED_TASK_ACTIONS.has(a.action));
+    }
+    return activities;
   }
 
   private async validateAssignee(

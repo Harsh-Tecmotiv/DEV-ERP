@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { dailyReportsApi, DailyReport } from "@/lib/api";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -162,6 +163,38 @@ export function ReportDetailsModal({
             </div>
             {statusBadge(report.status)}
           </div>
+
+          {(report.project || report.task || report.subtask) && (
+            <div className="flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+              {report.project ? (
+                <Link
+                  to={`/projects/${report.project.id}`}
+                  onClick={onClose}
+                  className="rounded-md bg-white px-2.5 py-1 font-medium text-primary-600 shadow-xs hover:underline"
+                >
+                  Project: {report.project.projectIdentifier} · {report.project.name}
+                </Link>
+              ) : null}
+              {report.task ? (
+                <Link
+                  to={`/tasks/${report.task.id}`}
+                  onClick={onClose}
+                  className="rounded-md bg-white px-2.5 py-1 font-medium text-primary-600 shadow-xs hover:underline"
+                >
+                  Task: {report.task.taskIdentifier} · {report.task.title}
+                </Link>
+              ) : null}
+              {report.subtask ? (
+                <Link
+                  to={report.task ? `/tasks/${report.task.id}` : "/tasks"}
+                  onClick={onClose}
+                  className="rounded-md bg-white px-2.5 py-1 font-medium text-primary-600 shadow-xs hover:underline"
+                >
+                  Subtask: {report.subtask.subtaskIdentifier} · {report.subtask.title}
+                </Link>
+              ) : null}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Detail label="Tasks worked on" value={report.tasksWorkedOn} />

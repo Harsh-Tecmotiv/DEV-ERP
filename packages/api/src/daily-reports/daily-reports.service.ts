@@ -19,6 +19,9 @@ interface CurrentUser {
 
 interface CreateDraftInput {
   reportDate?: string;
+  projectId?: string | null;
+  taskId?: string | null;
+  subtaskId?: string | null;
   tasksWorkedOn?: string;
   completedWork?: string;
   workInProgress?: string;
@@ -92,6 +95,9 @@ export class DailyReportsService {
       value === undefined ? undefined : value.trim() ? value : null;
 
     return {
+      ...(data.projectId !== undefined ? { projectId: data.projectId || null } : {}),
+      ...(data.taskId !== undefined ? { taskId: data.taskId || null } : {}),
+      ...(data.subtaskId !== undefined ? { subtaskId: data.subtaskId || null } : {}),
       tasksWorkedOn: text(data.tasksWorkedOn),
       completedWork: text(data.completedWork),
       workInProgress: text(data.workInProgress),
@@ -269,6 +275,9 @@ export class DailyReportsService {
       include: {
         user: { select: { id: true, email: true, role: true } },
         reviewedBy: { select: { id: true, email: true } },
+        project: { select: { id: true, projectIdentifier: true, name: true } },
+        task: { select: { id: true, taskIdentifier: true, title: true } },
+        subtask: { select: { id: true, subtaskIdentifier: true, title: true } },
         reviews: {
           include: {
             reviewer: { select: { id: true, email: true, role: true } },
@@ -527,6 +536,9 @@ export class DailyReportsService {
         include: {
           user: { select: { id: true, email: true, role: true } },
           reviewedBy: { select: { id: true, email: true } },
+          project: { select: { id: true, projectIdentifier: true, name: true } },
+          task: { select: { id: true, taskIdentifier: true, title: true } },
+          subtask: { select: { id: true, subtaskIdentifier: true, title: true } },
         },
         orderBy: { reportDate: "desc" },
         skip: (page - 1) * limit,

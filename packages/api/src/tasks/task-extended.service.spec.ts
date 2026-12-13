@@ -57,6 +57,7 @@ describe("TasksService (extended)", () => {
 
       const result = await service.createExtended(
         {
+          projectId: "proj-1",
           title: "Implement login",
           description: "Implement OAuth login",
           priority: TaskPriority.HIGH,
@@ -95,11 +96,11 @@ describe("TasksService (extended)", () => {
       prisma.taskActivity.create.mockResolvedValue({});
 
       const result1 = await service.createExtended(
-        { title: "Task 1", assigneeId: "emp-1" },
+        { projectId: "proj-1", title: "Task 1", assigneeId: "emp-1" },
         admin,
       );
       const result2 = await service.createExtended(
-        { title: "Task 2", assigneeId: "emp-1" },
+        { projectId: "proj-1", title: "Task 2", assigneeId: "emp-1" },
         admin,
       );
 
@@ -121,7 +122,7 @@ describe("TasksService (extended)", () => {
       prisma.taskActivity.create.mockResolvedValue({});
 
       await service.createExtended(
-        { title: "Task", assigneeId: "emp-2" },
+        { projectId: "proj-1", title: "Task", assigneeId: "emp-2" },
         admin,
       );
 
@@ -144,7 +145,7 @@ describe("TasksService (extended)", () => {
 
       await expect(
         service.createExtended(
-          { title: "Task", assigneeId: "emp-99" },
+          { projectId: "proj-1", title: "Task", assigneeId: "emp-99" },
           subAdmin,
         ),
       ).rejects.toThrow("not in your team");
@@ -160,7 +161,7 @@ describe("TasksService (extended)", () => {
 
       await expect(
         service.createExtended(
-          { title: "Task", assigneeId: "emp-2" },
+          { projectId: "proj-1", title: "Task", assigneeId: "emp-2" },
           employee,
         ),
       ).rejects.toThrow("only create tasks for themselves");

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { dashboardApi } from "@/lib/api";
 import { Breadcrumb } from "@/components/dashboard/Breadcrumb";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -242,6 +242,70 @@ export default function EmployeeDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* My Active Projects & Subtasks */}
+      {(data.myProjects?.length > 0 || data.mySubtasks?.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>My Active Projects</CardTitle>
+                <CardDescription>Projects you are participating in</CardDescription>
+              </div>
+              <Link to="/projects" className="text-xs font-medium text-primary-600 hover:underline">
+                All projects
+              </Link>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {data.myProjects?.length > 0 ? (
+                data.myProjects.map((p: any) => (
+                  <Link
+                    key={p.id}
+                    to={`/projects/${p.id}`}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 hover:bg-slate-100"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-mono text-[11px] text-slate-400">{p.projectIdentifier}</span>
+                      <div className="truncate text-sm font-medium text-slate-900">{p.name}</div>
+                    </div>
+                    <Badge variant="outline">{p.status}</Badge>
+                  </Link>
+                ))
+              ) : (
+                <p className="py-4 text-center text-sm text-slate-400">No active projects</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>My Assigned Subtasks</CardTitle>
+              <CardDescription>Open subtasks assigned to you</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {data.mySubtasks?.length > 0 ? (
+                data.mySubtasks.map((s: any) => (
+                  <Link
+                    key={s.id}
+                    to={`/tasks/${s.taskId}`}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 hover:bg-slate-100"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-slate-400">
+                        {s.subtaskIdentifier} · {s.taskTitle}
+                      </div>
+                      <div className="truncate text-sm font-medium text-slate-900">{s.title}</div>
+                    </div>
+                    <Badge variant="outline">{s.status}</Badge>
+                  </Link>
+                ))
+              ) : (
+                <p className="py-4 text-center text-sm text-slate-400">No open subtasks</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

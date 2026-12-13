@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { tasksApi } from "@/lib/api";
+import {
+  ApiError,
+  WorkloadAssessmentResponse,
+  subtasksApi,
+  tasksApi,
+  usersApi,
+  workloadApi,
+} from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { WorkloadWarningModal } from "@/components/tasks/WorkloadWarningModal";
 import {
   Card,
   CardContent,
@@ -11,7 +19,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, ArrowLeft, Ban, CheckCircle2, Clock, Send, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, Ban, CheckCircle2, Clock, Plus, Send, Trash2, X } from "lucide-react";
 
 function statusBadge(status: string) {
   switch (status) {
@@ -33,6 +41,22 @@ export default function TaskDetailsPage() {
   const [task, setTask] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // Subtasks & Workload state
+  const isManager = user?.role === "ADMIN" || user?.role === "SUB_ADMIN";
+  const [subtaskModalOpen, setSubtaskModalOpen] = useState(false);
+  const [teamUsers, setTeamUsers] = useState<Array<{ id: string; email: string; role: string }>>([]);
+  const [subTitle, setSubTitle] = useState("");
+  const [subDesc, setSubDesc] = useState("");
+  const [subPriority, setSubPriority] = useState("MEDIUM");
+  const [subDifficulty, setSubDifficulty] = useState("");
+  const [subAssigneeId, setSubAssigneeId] = useState("");
+  const [subDueDate, setSubDueDate] = useState("");
+  const [savingSub, setSavingSub] = useState(false);
+  const [subError, setSubError] = useState<string | null>(null);
+  const [subAssessment, setSubAssessment] = useState<WorkloadAssessmentResponse | null>(null);
+  const [subWarningOpen, setSubWarningOpen] = useState(false);
+  const [pendingSubPayload, setPendingSubPayload] = useState<any>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +88,110 @@ export default function TaskDetailsPage() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    if (!isManager || !subtaskModalOpen) return;
+    usersApi
+      .list({ isActive: true, limit: 100 })
+      .then((res) => setTeamUsers(res.users || []))
+      .catch(() => setTeamUsers([]));
+  }, [isManager, subtaskModalOpen]);
+
+  useEffect(() => {
+    if (!isManager || !subtaskModalOpen || !subAssigneeId) {
+      setSubAssessment(null);
+      return;
+    }
+    let cancelled = false;
+    workloadApi
+      .assess({
+        assigneeId: subAssigneeId,
+        difficultyGrade: subDifficulty || undefined,
+      })
+      .then((res) => {
+        if (!cancelled) setSubAssessment(res);
+      })
+      .catch(() => {
+        if (!cancelled) setSubAssessment(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isManager, subtaskModalOpen, subAssigneeId, subDifficulty]);
+
+  const submitSubtask = async (
+    acknowledgeWorkloadWarning = false,
+    workloadOverrideReason?: string,
+  ) => {
+    if (!task) return;
+    const payload = pendingSubPayload ?? {
+      title: subTitle.trim(),
+      description: subDesc.trim() || undefined,
+      priority: subPriority,
+      ...(subDifficulty ? { difficultyGrade: subDifficulty } : {}),
+      assigneeId: subAssigneeId,
+      dueDate: subDueDate ? new Date(`${subDueDate}T00:00:00`).toISOString() : null,
+    };
+
+    setSavingSub(true);
+    setSubError(null);
+    try {
+      await subtasksApi.create(task.id, {
+        ...payload,
+        acknowledgeWorkloadWarning,
+        workloadOverrideReason,
+      });
+      setSubWarningOpen(false);
+      setPendingSubPayload(null);
+      setSubtaskModalOpen(false);
+      setSubTitle("");
+      setSubDesc("");
+      setSubDifficulty("");
+      setSubDueDate("");
+      await reload();
+    } catch (err: any) {
+      if (err instanceof ApiError && err.code === "WORKLOAD_WARNING") {
+        const live = err.payload?.assessment ?? subAssessment;
+        if (live) setSubAssessment(live);
+        setPendingSubPayload(payload);
+        setSubWarningOpen(true);
+      } else {
+        setSubError(err?.message || "Failed to create subtask");
+      }
+    } finally {
+      setSavingSub(false);
+    }
+  };
+
+  const handleSubtaskSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subTitle.trim() || !subAssigneeId) {
+      setSubError("Subtask title and assignee are required");
+      return;
+    }
+    if (isManager && subAssessment?.warningRequired && !subWarningOpen) {
+      setPendingSubPayload({
+        title: subTitle.trim(),
+        description: subDesc.trim() || undefined,
+        priority: subPriority,
+        ...(subDifficulty ? { difficultyGrade: subDifficulty } : {}),
+        assigneeId: subAssigneeId,
+        dueDate: subDueDate ? new Date(`${subDueDate}T00:00:00`).toISOString() : null,
+      });
+      setSubWarningOpen(true);
+      return;
+    }
+    await submitSubtask(false);
+  };
+
+  const handleSubtaskStatus = async (subtaskId: string, status: string) => {
+    try {
+      await subtasksApi.updateStatus(subtaskId, status);
+      await reload();
+    } catch (err: any) {
+      setError(err?.message || "Failed to update subtask status");
+    }
+  };
 
   if (loading) {
     return (
@@ -294,6 +422,42 @@ export default function TaskDetailsPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {task.project ? (
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-slate-400">
+                    Project
+                  </p>
+                  <Link
+                    to={`/projects/${task.project.id}`}
+                    className="text-sm font-medium text-primary-600 hover:underline"
+                  >
+                    {task.project.projectIdentifier} · {task.project.name}
+                  </Link>
+                </div>
+              ) : null}
+              {isManager ? (
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-slate-400">
+                    Difficulty Grade (Managers Only)
+                  </p>
+                  <select
+                    value={task.difficultyGrade ?? ""}
+                    onChange={async (e) => {
+                      const val = e.target.value || null;
+                      await tasksApi.update(task.id, { difficultyGrade: val });
+                      await reload();
+                    }}
+                    className="mt-0.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-sm text-slate-800"
+                  >
+                    <option value="">Ungraded</option>
+                    <option value="A">A — Very High</option>
+                    <option value="B">B — High</option>
+                    <option value="C">C — Medium</option>
+                    <option value="D">D — Low</option>
+                    <option value="E">E — Very Low</option>
+                  </select>
+                </div>
+              ) : null}
               <div>
                 <p className="text-xs uppercase tracking-wide text-slate-400">
                   Assignee
@@ -402,6 +566,109 @@ export default function TaskDetailsPage() {
           </Card>
         </div>
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div>
+            <CardTitle>Subtasks</CardTitle>
+            <CardDescription>
+              {task.subtaskStats?.total > 0
+                ? `${task.subtaskStats.completed} of ${task.subtaskStats.total} completed (${task.subtaskStats.progress}%)`
+                : "No subtasks yet"}
+            </CardDescription>
+          </div>
+          {isManager ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                setSubAssigneeId(task.assigneeId || "");
+                setSubError(null);
+                setSubtaskModalOpen(true);
+              }}
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              Add Subtask
+            </Button>
+          ) : null}
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {task.subtaskStats?.total > 0 ? (
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all"
+                style={{ width: `${task.subtaskStats.progress ?? 0}%` }}
+              />
+            </div>
+          ) : null}
+
+          {task.subtasks?.length > 0 ? (
+            <div className="space-y-2.5">
+              {task.subtasks.map((sub: any) => {
+                const canUpdateSub = isManager || sub.assigneeId === user?.id;
+                return (
+                  <div
+                    key={sub.id}
+                    className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[11px] text-slate-400">
+                          {sub.subtaskIdentifier}
+                        </span>
+                        {statusBadge(sub.status)}
+                        <span className="text-[11px] font-medium text-slate-500">
+                          {sub.priority}
+                        </span>
+                        {isManager && sub.difficultyGrade ? (
+                          <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-semibold text-purple-700">
+                            Grade {sub.difficultyGrade}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 text-sm font-semibold text-slate-900">
+                        {sub.title}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {sub.assignee?.email}
+                        {sub.dueDate
+                          ? ` · Due ${new Date(sub.dueDate).toLocaleDateString()}`
+                          : ""}
+                      </p>
+                    </div>
+                    {canUpdateSub ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"].map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            disabled={sub.status === st}
+                            onClick={() => void handleSubtaskStatus(sub.id, st)}
+                            className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                              sub.status === st
+                                ? "bg-slate-900 text-white"
+                                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            {st === "IN_PROGRESS"
+                              ? "In Progress"
+                              : st === "TODO"
+                                ? "To Do"
+                                : st === "BLOCKED"
+                                  ? "Blocked"
+                                  : "Done"}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-sm text-slate-400">No subtasks added to this task.</p>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -526,6 +793,165 @@ export default function TaskDetailsPage() {
           </div>
         </div>
       ) : null}
+      {subtaskModalOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => !savingSub && setSubtaskModalOpen(false)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-slate-900">Add Subtask</h2>
+              <button
+                type="button"
+                onClick={() => setSubtaskModalOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {subError ? (
+              <div className="mt-3 rounded-lg bg-red-50 p-2.5 text-xs text-red-700">
+                {subError}
+              </div>
+            ) : null}
+            <form onSubmit={handleSubtaskSubmit} className="mt-4 space-y-3.5">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Subtask Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={subTitle}
+                  onChange={(e) => setSubTitle(e.target.value)}
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={subDesc}
+                  onChange={(e) => setSubDesc(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Priority
+                  </label>
+                  <select
+                    value={subPriority}
+                    onChange={(e) => setSubPriority(e.target.value)}
+                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  >
+                    <option value="LOW">Low</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="HIGH">High</option>
+                    <option value="CRITICAL">Critical</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Difficulty Grade
+                  </label>
+                  <select
+                    value={subDifficulty}
+                    onChange={(e) => setSubDifficulty(e.target.value)}
+                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  >
+                    <option value="">Inherit / None</option>
+                    <option value="A">A — Very High</option>
+                    <option value="B">B — High</option>
+                    <option value="C">C — Medium</option>
+                    <option value="D">D — Low</option>
+                    <option value="E">E — Very Low</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Assignee *
+                  </label>
+                  <select
+                    required
+                    value={subAssigneeId}
+                    onChange={(e) => setSubAssigneeId(e.target.value)}
+                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  >
+                    <option value="">Select...</option>
+                    {teamUsers.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.email}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Due Date
+                  </label>
+                  <input
+                    type="date"
+                    value={subDueDate}
+                    onChange={(e) => setSubDueDate(e.target.value)}
+                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  />
+                </div>
+              </div>
+              {subAssessment ? (
+                <div
+                  className={`rounded-lg border p-2.5 text-xs ${
+                    subAssessment.projectedLevel === "OVERLOADED"
+                      ? "border-red-200 bg-red-50 text-red-700"
+                      : subAssessment.projectedLevel === "HIGH"
+                        ? "border-amber-200 bg-amber-50 text-amber-700"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  Workload: <strong>{subAssessment.totalScore} → {subAssessment.projectedScore} pts</strong> ({subAssessment.projectedLevel})
+                </div>
+              ) : null}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={savingSub}
+                  onClick={() => setSubtaskModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={savingSub}>
+                  {savingSub ? "Adding…" : "Add Subtask"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      <WorkloadWarningModal
+        open={subWarningOpen}
+        assessment={subAssessment}
+        submitting={savingSub}
+        onAssignAnyway={(reason) => void submitSubtask(true, reason)}
+        onChooseAnother={() => {
+          setSubWarningOpen(false);
+          setPendingSubPayload(null);
+        }}
+        onCancel={() => {
+          setSubWarningOpen(false);
+          setPendingSubPayload(null);
+          setSubtaskModalOpen(false);
+        }}
+      />
     </div>
   );
 }

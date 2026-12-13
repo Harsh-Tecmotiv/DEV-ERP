@@ -263,6 +263,33 @@ export class UsersService {
       data: { isActive: false },
     });
 
+    if (
+      typeof this.prisma.task?.count === "function" &&
+      typeof this.prisma.subtask?.count === "function"
+    ) {
+      const [openTasks, openSubtasks] = await Promise.all([
+        this.prisma.task.count({
+          where: { assigneeId: id, status: { not: "COMPLETED" } },
+        }),
+        this.prisma.subtask.count({
+          where: { assigneeId: id, status: { not: "COMPLETED" } },
+        }),
+      ]);
+      if (openTasks > 0 || openSubtasks > 0) {
+        const managers = await this.notificationService.getManagerIdsForEmployee(id);
+        const recipients = [...new Set([currentUser.id, ...managers])];
+        if (recipients.length > 0) {
+          await this.notificationService.notifyUsers(recipients, {
+            type: "USER_DEACTIVATED_OPEN_WORK",
+            category: NotificationCategory.ACCOUNT,
+            title: "Deactivated user has open work",
+            content: `${user.email} was deactivated while still assigned ${openTasks} open task(s) and ${openSubtasks} open subtask(s). Please reassign them.`,
+            link: "/tasks",
+          });
+        }
+      }
+    }
+
     return this.sanitizeUser(updated);
   }
 
