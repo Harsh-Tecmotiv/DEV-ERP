@@ -22,6 +22,125 @@
   --radius: 0.75rem;
 }
 
+.dark {
+  --background: 222 47% 7%;
+  --foreground: 210 40% 96%;
+  --primary: 226 70% 60%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 222 35% 14%;
+  --secondary-foreground: 210 40% 96%;
+  --muted: 222 35% 14%;
+  --muted-foreground: 215 20% 65%;
+  --accent: 222 35% 16%;
+  --accent-foreground: 210 40% 96%;
+  --destructive: 0 62% 55%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 222 28% 19%;
+  --input: 222 28% 20%;
+  --ring: 226 70% 60%;
+}
+
+/* Platform-wide dark mode surface, border, and text adaptation */
+.dark body {
+  background-color: #090e1a;
+  color: #e2e8f0;
+}
+
+.dark .bg-paper,
+.dark .bg-paper\/85 {
+  background-color: #090e1a !important;
+}
+
+.dark .bg-white,
+.dark .bg-white\/95 {
+  background-color: #111827 !important;
+}
+
+.dark .bg-slate-50,
+.dark .bg-slate-50\/70,
+.dark .bg-slate-100 {
+  background-color: #182235 !important;
+}
+
+.dark .bg-slate-200 {
+  background-color: #243147 !important;
+}
+
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-100:hover,
+.dark .hover\:bg-ink\/5:hover {
+  background-color: #1e293b !important;
+}
+
+.dark .border-line,
+.dark .border-slate-100,
+.dark .border-slate-200,
+.dark .border-slate-300 {
+  border-color: #243147 !important;
+}
+
+.dark .text-ink,
+.dark .text-ink-900,
+.dark .text-slate-900,
+.dark .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+.dark .text-ink-700,
+.dark .text-ink-600,
+.dark .text-slate-700,
+.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+.dark .text-ink-500,
+.dark .text-ink-400,
+.dark .text-slate-500,
+.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]),
+.dark select,
+.dark textarea {
+  background-color: #0f172a !important;
+  border-color: #2d3c56 !important;
+  color: #f1f5f9 !important;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #64748b !important;
+}
+
+.dark .bg-blue-50 {
+  background-color: rgba(30, 58, 138, 0.35) !important;
+}
+.dark .bg-emerald-50,
+.dark .bg-emerald-50\/50,
+.dark .bg-green-50 {
+  background-color: rgba(6, 78, 59, 0.35) !important;
+}
+.dark .bg-amber-50,
+.dark .bg-amber-50\/50 {
+  background-color: rgba(120, 53, 15, 0.35) !important;
+}
+.dark .bg-red-50,
+.dark .bg-red-50\/50 {
+  background-color: rgba(127, 29, 29, 0.35) !important;
+}
+.dark .bg-purple-50,
+.dark .bg-sky-50 {
+  background-color: rgba(88, 28, 135, 0.35) !important;
+}
+.dark .bg-primary-50 {
+  background-color: rgba(47, 79, 208, 0.25) !important;
+}
+.dark .text-primary-700,
+.dark .text-primary-600 {
+  color: #93c5fd !important;
+}
+
 @layer base {
   * {
     @apply border-border;

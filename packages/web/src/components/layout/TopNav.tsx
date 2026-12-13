@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
-import { CalendarDays, CheckSquare, FileText, LogOut, Menu } from "lucide-react";
+import { CalendarDays, CheckSquare, FileText, LogOut, Menu, Moon, Sun } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTheme } from "@/contexts/ThemeContext";
 import { NotificationsBell } from "@/components/notifications/NotificationsBell";
 
 interface TopNavProps {
@@ -9,6 +10,7 @@ interface TopNavProps {
 
 export function TopNav({ onMenuClick }: TopNavProps) {
   const { user, logout } = useAuth();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const location = useLocation();
 
   const quickLinks = [
@@ -56,6 +58,19 @@ export function TopNav({ onMenuClick }: TopNavProps) {
             );
           })}
         </nav>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="rounded-md p-2 text-ink-500 hover:bg-ink/5 hover:text-ink"
+          aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          title={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        >
+          {resolvedTheme === "dark" ? (
+            <Sun className="h-4 w-4 text-amber-400" />
+          ) : (
+            <Moon className="h-4 w-4" />
+          )}
+        </button>
         <NotificationsBell />
         <span className="mx-1 hidden h-5 w-px bg-line md:block" />
         <div className="hidden items-center gap-2.5 md:flex">

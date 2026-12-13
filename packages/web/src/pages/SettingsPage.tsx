@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { ThemeMode, useTheme } from "@/contexts/ThemeContext";
 import {
   NotificationPreferences,
   ProfileInfo,
@@ -19,6 +21,7 @@ const inputClass =
 
 export default function SettingsPage() {
   const { user, changePassword, isLoading, error, clearError } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
 
@@ -199,6 +202,44 @@ export default function SettingsPage() {
                 </div>
               </>
             ) : null}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Appearance</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-slate-500">
+            Choose your preferred theme across the entire platform.
+          </p>
+          <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+            {(
+              [
+                { value: "light", label: "Light", icon: Sun },
+                { value: "dark", label: "Dark", icon: Moon },
+                { value: "system", label: "System", icon: Monitor },
+              ] as Array<{ value: ThemeMode; label: string; icon: any }>
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const active = theme === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setTheme(opt.value)}
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors ${
+                    active
+                      ? "border-primary-600 bg-primary-50 text-primary-700"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </CardContent>
       </Card>
