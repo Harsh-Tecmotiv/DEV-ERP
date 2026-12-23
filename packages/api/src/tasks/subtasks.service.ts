@@ -86,6 +86,7 @@ export class SubtasksService {
     currentUser: CurrentUser,
     options: {
       difficultyGrade?: DifficultyGrade | null;
+      weightShare?: number;
       excludeSubtaskId?: string;
       acknowledgeWorkloadWarning?: boolean;
     },
@@ -96,6 +97,7 @@ export class SubtasksService {
       currentUser,
       {
         difficultyGrade: options.difficultyGrade,
+        weightShare: options.weightShare,
         excludeSubtaskId: options.excludeSubtaskId,
       },
     );
@@ -159,8 +161,15 @@ export class SubtasksService {
     const effectiveGrade =
       (data.difficultyGrade as DifficultyGrade | undefined) ?? null;
 
+    // An ungraded subtask counts as its share of the task's grade.
+    const inherited = effectiveGrade
+      ? null
+      : ((parentTask as any).difficultyGrade as DifficultyGrade | null);
     await this.checkWorkloadBeforeAssign(data.assigneeId, currentUser, {
-      difficultyGrade: effectiveGrade,
+      difficultyGrade: effectiveGrade ?? inherited,
+      weightShare: inherited
+        ? (await this.prisma.subtask.count({ where: { taskId } })) + 1
+        : 1,
       acknowledgeWorkloadWarning: data.acknowledgeWorkloadWarning,
     });
 

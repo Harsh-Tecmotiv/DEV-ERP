@@ -261,6 +261,8 @@ export class WorkloadService {
       difficultyGrade?: DifficultyGrade | null;
       excludeTaskId?: string;
       excludeSubtaskId?: string;
+      /** How many subtasks split the grade, when it is the parent's. */
+      weightShare?: number;
     } = {},
   ): Promise<WorkloadAssessment> {
     if (currentUser.role === Role.EMPLOYEE) {
@@ -285,7 +287,10 @@ export class WorkloadService {
     }
 
     const newWorkWeight = options.difficultyGrade
-      ? (config.gradeWeights[options.difficultyGrade] ?? 0)
+      ? round1(
+          (config.gradeWeights[options.difficultyGrade] ?? 0) /
+            (options.weightShare ?? 1),
+        )
       : 0;
     const projectedScore = round1(summary.totalScore + newWorkWeight);
     const projectedLevel = this.categorize(projectedScore, config.thresholds);
