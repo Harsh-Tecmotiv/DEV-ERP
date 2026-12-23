@@ -94,9 +94,14 @@ export async function enablePushNotifications(): Promise<
 
 export async function disablePushNotifications(): Promise<void> {
   if (!pushSupported()) return;
-  const registration = await navigator.serviceWorker.ready;
-  const subscription = await registration.pushManager.getSubscription();
+  // getRegistration, not .ready: .ready never resolves without a worker
+  const registration = await navigator.serviceWorker.getRegistration();
+  const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return;
-  await notificationsApi.unsubscribePush(subscription.endpoint);
-  await subscription.unsubscribe();
+  try {
+    await notificationsApi.unsubscribePush(subscription.endpoint);
+  } finally {
+    // Must happen even if the server call fails, or this browser keeps receiving
+    await subscription.unsubscribe();
+  }
 }

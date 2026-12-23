@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { Role } from "@erp/shared";
 import { authApi, CurrentUser, ApiError, SESSION_EXPIRED_EVENT } from "@/lib/api";
+import { disablePushNotifications } from "@/lib/push";
 
 interface AuthContextType {
   user: CurrentUser | null;
@@ -47,6 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const expired = () => {
       setUser(null);
+      void disablePushNotifications().catch(() => undefined);
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, expired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
@@ -72,6 +74,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     setError(null);
+    // While still signed in: the next person on this browser must not get these
+    await disablePushNotifications().catch(() => undefined);
     try {
       await authApi.logout();
     } catch {
