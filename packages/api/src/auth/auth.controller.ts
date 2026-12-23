@@ -3,6 +3,7 @@ import {
   Controller,
   Post,
   Get,
+  Param,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -110,6 +111,13 @@ export class AuthController {
   async resetPassword(@Body() dto: ResetPasswordDto) {
     await this.authService.resetPassword(dto.token, dto.newPassword);
     return { success: true, message: "Password has been reset" };
+  }
+
+  @Post("users/:id/temporary-password")
+  @HttpCode(HttpStatus.OK)
+  @Auth(Role.ADMIN)
+  async temporaryPassword(@Param("id") id: string, @CurrentUser() user: any) {
+    return { success: true, data: await this.authService.issueTemporaryPassword(id, user.id) };
   }
 
   @Post("invite")

@@ -118,6 +118,12 @@ export const authApi = {
       body: JSON.stringify({ token, newPassword }),
     }),
 
+  temporaryPassword: (userId: string) =>
+    request<{ email: string; temporaryPassword: string }>(
+      `${API_BASE}/auth/users/${userId}/temporary-password`,
+      { method: "POST" },
+    ),
+
   inviteUser: (data: {
     email: string;
     role: "SUB_ADMIN" | "EMPLOYEE";

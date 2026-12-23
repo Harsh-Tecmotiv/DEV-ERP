@@ -269,6 +269,52 @@ export class AuthService {
     };
   }
 
+  /**
+   * Admin replaces a user's password with a new temporary one. Also serves as
+   * "resend invite": the original temporary password is only stored hashed.
+   */
+  async issueTemporaryPassword(userId: string, adminId: string) {
+    if (userId === adminId) {
+      throw new BadRequestException("Change your own password in Settings");
+    }
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+    if (!user.isActive) {
+      throw new BadRequestException("Activate the account first");
+    }
+
+    const temporaryPassword = this.generateTemporaryPassword();
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash: await argon2.hash(temporaryPassword),
+          mustChangePassword: true,
+        },
+      }),
+      this.prisma.session.deleteMany({ where: { userId } }),
+      this.prisma.passwordResetToken.updateMany({
+        where: { userId, used: false },
+        data: { used: true },
+      }),
+    ]);
+
+    const appUrl = process.env.APP_URL ?? "http://localhost:5173";
+    await this.emailService
+      ?.sendNotification(
+        user.email,
+        "ERP Personnel — New temporary password",
+        `An administrator issued you a temporary password.\n\nLogin URL: ${appUrl}/login\nEmail: ${user.email}\nTemporary Password: ${temporaryPassword}\n\nYou will be asked to choose your own.`,
+      )
+      .catch((err) => {
+        this.logger.warn(`Failed to email a temporary password to ${user.email}: ${err?.message ?? err}`);
+      });
+
+    return { email: user.email, temporaryPassword };
+  }
+
   private generateToken(): string {
     const bytes = crypto.getRandomValues(new Uint8Array(32));
     return Buffer.from(bytes).toString("hex");

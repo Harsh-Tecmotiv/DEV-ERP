@@ -189,4 +189,28 @@ describe("AuthService", () => {
       });
     });
   });
+
+  describe("issueTemporaryPassword", () => {
+    it("forces a change and ends the user's sessions", async () => {
+      jest.spyOn(argon2, "hash").mockResolvedValue("temp-hash");
+      prisma.user.findUnique.mockResolvedValue(baseUser);
+      prisma.user.update.mockResolvedValue({});
+      prisma.session.deleteMany.mockResolvedValue({ count: 1 });
+      prisma.passwordResetToken.updateMany.mockResolvedValue({ count: 0 });
+      prisma.$transaction.mockImplementation((ops: Promise<unknown>[]) => Promise.all(ops));
+
+      const result = await service.issueTemporaryPassword("user-1", "admin-1");
+
+      expect(result.temporaryPassword).toHaveLength(14);
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: "user-1" },
+        data: { passwordHash: "temp-hash", mustChangePassword: true },
+      });
+      expect(prisma.session.deleteMany).toHaveBeenCalledWith({ where: { userId: "user-1" } });
+    });
+
+    it("refuses the Admin's own account", async () => {
+      await expect(service.issueTemporaryPassword("admin-1", "admin-1")).rejects.toThrow("Settings");
+    });
+  });
 });

@@ -90,6 +90,19 @@ export default function UserManagementPage() {
     setOpenModal(true);
   };
 
+  const handleNewPassword = async (item: any) => {
+    const what = item.lastLoginAt ? "Reset the password of" : "Resend the invite to";
+    if (!window.confirm(`${what} ${item.email}? They will get a new temporary password.`)) return;
+    setError(null);
+    try {
+      const issued = await authApi.temporaryPassword(item.id);
+      setCreatedCredentials({ email: issued.email, password: issued.temporaryPassword });
+      setCopiedPassword(false);
+    } catch (err: any) {
+      setError(err?.message || "Failed to issue a temporary password");
+    }
+  };
+
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -192,7 +205,7 @@ export default function UserManagementPage() {
         <div className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-0.5 text-sm">
             <p className="font-semibold text-emerald-900">
-              Account created for {createdCredentials.email}
+              Sign-in details for {createdCredentials.email}
             </p>
             <p className="font-mono text-xs text-emerald-800">
               Temporary password: {createdCredentials.password}
@@ -296,6 +309,11 @@ export default function UserManagementPage() {
                     </Badge>
                     {item.role !== "ADMIN" ? (
                       <div className="flex gap-2">
+                        {item.isActive && item.id !== user?.id ? (
+                          <Button variant="ghost" size="sm" onClick={() => void handleNewPassword(item)}>
+                            {item.lastLoginAt ? "Reset password" : "Resend invite"}
+                          </Button>
+                        ) : null}
                         <Button
                           variant="ghost"
                           size="sm"
@@ -361,6 +379,11 @@ export default function UserManagementPage() {
                       <TableCell className="text-right space-x-2">
                         {item.role !== "ADMIN" && (
                           <>
+                            {item.isActive && item.id !== user?.id ? (
+                              <Button variant="ghost" size="sm" onClick={() => void handleNewPassword(item)}>
+                                {item.lastLoginAt ? "Reset password" : "Resend invite"}
+                              </Button>
+                            ) : null}
                             <Button
                               variant="ghost"
                               size="sm"
