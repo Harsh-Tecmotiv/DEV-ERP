@@ -63,7 +63,9 @@ export default function SettingsPage() {
           push: data.notificationPreferences?.push ?? true,
         });
       })
-      .catch(() => undefined);
+      .catch((e) => {
+        if (!cancelled) toast("Could not load your profile", e?.message ?? "Reload to try again.", "error");
+      });
 
     if (isAdmin) {
       settingsApi
@@ -75,7 +77,9 @@ export default function SettingsPage() {
             Object.fromEntries(data.settings.map((s) => [s.key, s.value])),
           );
         })
-        .catch(() => undefined);
+        .catch((e) => {
+          if (!cancelled) toast("Could not load system settings", e?.message ?? "Reload to try again.", "error");
+        });
     }
 
     return () => {
@@ -319,7 +323,7 @@ export default function SettingsPage() {
               />
             </label>
           ))}
-          <Button onClick={() => void saveProfile()} disabled={savingProfile}>
+          <Button onClick={() => void saveProfile()} disabled={savingProfile || !profile}>
             {savingProfile ? "Saving…" : "Save profile and preferences"}
           </Button>
         </CardContent>
