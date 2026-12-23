@@ -8,13 +8,12 @@ import { ReportFilters, ReportScope, ReportsService } from "./reports.service";
 import { ExportService } from "./export.service";
 
 const EXPORT_TYPES = [
+  ReportExportType.WORK_REPORT,
   ReportExportType.EMPLOYEES,
-  ReportExportType.TASKS,
-  ReportExportType.BLOCKED_TASKS,
 ] as const;
 
 const exportQuerySchema = z.object({
-  type: z.enum(EXPORT_TYPES),
+  type: z.enum(EXPORT_TYPES).default(ReportExportType.WORK_REPORT),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
   assigneeId: z.string().optional(),
@@ -68,7 +67,7 @@ export class ReportsController {
   }
 
   @Get("export")
-  @Auth(Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE)
+  @Auth(Role.ADMIN, Role.SUB_ADMIN)
   async export(
     @CurrentUser() user: any,
     @Query() query: any,
@@ -76,7 +75,7 @@ export class ReportsController {
   ) {
     const parsed = exportQuerySchema.parse(query);
     // Permission errors must be JSON responses, before any file headers.
-    this.exportService.assertCanExport(parsed.type, user);
+    this.exportService.assertCanExport(user);
 
     const filters: ReportFilters = {
       startDate: parsed.startDate,
@@ -87,7 +86,18 @@ export class ReportsController {
       priority: parsed.priority,
     };
 
-    const filename = `erp-${parsed.type}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    // Reject another team's ids here too, before the file starts.
+    await this.reportsService.resolveScope(user, filters);
+
+    const { start, end } = this.reportsService.resolveRange(filters);
+    const day = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const lastDay = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
+    const filename =
+      parsed.type === ReportExportType.WORK_REPORT
+        ? `work-report-${day(start)}-to-${day(lastDay)}.xlsx`
+        : `employees-${day(new Date())}.xlsx`;
+
     res.setHeader(
       "Content-Type",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

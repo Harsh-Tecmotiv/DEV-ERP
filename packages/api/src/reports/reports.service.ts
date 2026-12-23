@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { getSubAdminTeamIds } from "../projects/project-access.helper";
 import { Role, TaskStatus } from "@erp/shared";
 
 export type ReportScope = "org" | "team" | "me";
@@ -132,7 +133,7 @@ export class ReportsService {
     return `${y}-${m}-${d}`;
   }
 
-  private resolveRange(filters: ReportFilters): { start: Date; end: Date } {
+  resolveRange(filters: ReportFilters): { start: Date; end: Date } {
     if (filters.startDate || filters.endDate) {
       const start = this.normalizeDate(filters.startDate ?? filters.endDate);
       const last = this.normalizeDate(filters.endDate ?? filters.startDate);
@@ -152,6 +153,13 @@ export class ReportsService {
     ];
   }
 
+  /** Everyone who reports to this Sub-Admin, not counting the Sub-Admin. */
+  private async teamOf(subAdminId: string): Promise<string[]> {
+    const ids = await getSubAdminTeamIds(this.prisma, subAdminId);
+    ids.delete(subAdminId);
+    return [...ids];
+  }
+
   /** Organizational scope shared by reports and exports. */
   async resolveScope(
     currentUser: CurrentUser,
@@ -168,11 +176,7 @@ export class ReportsService {
       if (filters.subAdminId && filters.subAdminId !== currentUser.id) {
         throw new ForbiddenException("You cannot view another team's reports");
       }
-      const team = await this.prisma.employeeProfile.findMany({
-        where: { subAdminId: currentUser.id },
-        select: { userId: true },
-      });
-      const managedIds = team.map((p) => p.userId);
+      const managedIds = await this.teamOf(currentUser.id);
       if (filters.assigneeId && !managedIds.includes(filters.assigneeId)) {
         throw new ForbiddenException("You cannot view this employee's reports");
       }
@@ -186,11 +190,7 @@ export class ReportsService {
     // Admin
     let employeeIds: string[] | null = null;
     if (filters.subAdminId) {
-      const team = await this.prisma.employeeProfile.findMany({
-        where: { subAdminId: filters.subAdminId },
-        select: { userId: true },
-      });
-      employeeIds = team.map((p) => p.userId);
+      employeeIds = await this.teamOf(filters.subAdminId);
     }
     if (filters.assigneeId) {
       employeeIds = employeeIds

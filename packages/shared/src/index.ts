@@ -125,9 +125,8 @@ export const DEFAULT_WORKLOAD_THRESHOLDS = {
 export const ALL_ROLES: Role[] = [Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE];
 
 export const ReportExportType = {
+  WORK_REPORT: "work-report",
   EMPLOYEES: "employees",
-  TASKS: "tasks",
-  BLOCKED_TASKS: "blocked-tasks",
 } as const;
 
 export type ReportExportType =

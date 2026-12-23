@@ -16,7 +16,6 @@ import {
   CheckCircle2,
   Clock,
   Download,
-  FileSpreadsheet,
   ListChecks,
   Loader2,
   RefreshCw,
@@ -39,12 +38,11 @@ import {
   YAxis,
 } from "recharts";
 
-type Tab = "overview" | "analytics" | "exports";
+type Tab = "overview" | "analytics";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "overview", label: "Overview" },
   { value: "analytics", label: "Analytics" },
-  { value: "exports", label: "Exports" },
 ];
 
 const CHART_COLORS = ["#0ea5e9", "#f59e0b", "#ef4444", "#22c55e"];
@@ -62,12 +60,6 @@ const PRIORITY_COLORS: Record<string, string> = {
   HIGH: "#f59e0b",
   CRITICAL: "#ef4444",
 };
-
-const EXPORT_OPTIONS = [
-  { type: "tasks", label: "Task records", managerOnly: false },
-  { type: "blocked-tasks", label: "Blocked tasks", managerOnly: false },
-  { type: "employees", label: "Employee records", managerOnly: true },
-] as const;
 
 const selectClass =
   "h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
@@ -220,10 +212,50 @@ export default function ReportsPage() {
                 : "Your personal work history and progress."}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void load()}>
-          <RefreshCw className="h-4 w-4" /> Refresh
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {isManager ? (
+            <>
+              <Button
+                size="sm"
+                onClick={() => void handleExport("work-report")}
+                disabled={exporting !== null}
+              >
+                {exporting === "work-report" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
+                Download work report (Excel)
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void handleExport("employees")}
+                disabled={exporting !== null}
+              >
+                <Users className="h-4 w-4" /> Employee list
+              </Button>
+            </>
+          ) : null}
+          <Button variant="outline" size="sm" onClick={() => void load()}>
+            <RefreshCw className="h-4 w-4" /> Refresh
+          </Button>
+        </div>
       </div>
+
+      {isManager ? (
+        <p className="text-sm text-slate-500">
+          The work report has a summary per person, work done, work still open
+          and blockers. It follows the person, team, dates and priority chosen
+          below; with no dates it covers the last 30 days.
+        </p>
+      ) : null}
+
+      {exportError ? (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+          {exportError}
+        </p>
+      ) : null}
 
       {isManager ? (
         <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -718,63 +750,6 @@ export default function ReportsPage() {
             </ChartCard>
 
           </div>
-        </div>
-      ) : tab === "exports" ? (
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <FileSpreadsheet className="h-4 w-4 text-primary-600" />
-                Excel Exports
-              </CardTitle>
-              <p className="text-xs text-slate-400">
-                Each file contains the records your role is allowed to see,
-                filtered by the controls above.
-              </p>
-            </CardHeader>
-            <CardContent>
-              {exportError ? (
-                <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
-                  {exportError}
-                </p>
-              ) : null}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {EXPORT_OPTIONS.filter(
-                  (option) => !option.managerOnly || isManager,
-                ).map((option) => (
-                  <button
-                    key={option.type}
-                    type="button"
-                    onClick={() => void handleExport(option.type)}
-                    disabled={exporting !== null}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-700 transition-colors hover:border-primary-300 hover:bg-primary-50/40 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Download className="h-4 w-4 text-primary-600" />
-                      {option.label}
-                    </span>
-                    {exporting === option.type ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-primary-600" />
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Users className="h-4 w-4 text-primary-600" />
-                What each export contains
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
-              <p><strong>Employee records</strong> — email, role, department, manager, hire date.</p>
-              <p><strong>Task records</strong> — status, priority, assignee, dates, effort.</p>
-              <p><strong>Blocked tasks</strong> — blocker reason and blocked-since date.</p>
-            </CardContent>
-          </Card>
         </div>
       ) : null}
     </div>
