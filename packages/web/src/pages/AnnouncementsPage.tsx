@@ -1,3 +1,4 @@
+import { toDateKey } from "@/lib/calendar";
 import { useCallback, useEffect, useState } from "react";
 import {
   Announcement,
@@ -74,8 +75,10 @@ export default function AnnouncementsPage() {
       description: announcement.description,
       audience: announcement.audience,
       priority: announcement.priority,
-      publishAt: announcement.publishAt.slice(0, 10),
-      expiresAt: announcement.expiresAt?.slice(0, 10) ?? "",
+      publishAt: toDateKey(new Date(announcement.publishAt)),
+      expiresAt: announcement.expiresAt
+        ? toDateKey(new Date(announcement.expiresAt))
+        : "",
     });
     setFormError(null);
     setFormOpen(true);
