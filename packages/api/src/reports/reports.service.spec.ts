@@ -51,7 +51,6 @@ describe("ReportsService", () => {
     jest.clearAllMocks();
     prisma = mockPrismaService;
     prisma.task.findMany.mockResolvedValue([]);
-    prisma.dailyReport.findMany.mockResolvedValue([]);
     prisma.user.findMany.mockResolvedValue([]);
     prisma.employeeProfile.findMany.mockResolvedValue([]);
     prisma.employeeProfile.findUnique.mockResolvedValue(null);

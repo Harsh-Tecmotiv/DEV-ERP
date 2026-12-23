@@ -36,16 +36,6 @@ export const mockPrismaService = {
     delete: jest.fn(),
     count: jest.fn(),
   },
-  dailyReport: {
-    findUnique: jest.fn(),
-    findMany: jest.fn(),
-    findFirst: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    delete: jest.fn(),
-    count: jest.fn(),
-    groupBy: jest.fn(),
-  },
   taskAttachment: {
     create: jest.fn(),
     findMany: jest.fn(),
@@ -88,11 +78,6 @@ export const mockPrismaService = {
     update: jest.fn(),
     updateMany: jest.fn(),
     count: jest.fn(),
-  },
-  reportReview: {
-    create: jest.fn(),
-    findMany: jest.fn(),
-    findUnique: jest.fn(),
   },
   pushSubscription: {
     upsert: jest.fn(),
@@ -138,13 +123,11 @@ export const mockPrismaService = {
         session: mockPrismaService.session,
         passwordResetToken: mockPrismaService.passwordResetToken,
         task: mockPrismaService.task,
-        dailyReport: mockPrismaService.dailyReport,
         taskAttachment: mockPrismaService.taskAttachment,
         taskComment: mockPrismaService.taskComment,
         taskActivity: mockPrismaService.taskActivity,
         taskBlocker: mockPrismaService.taskBlocker,
         notification: mockPrismaService.notification,
-        reportReview: mockPrismaService.reportReview,
       };
       return input(tx);
     }
