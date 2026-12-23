@@ -181,7 +181,7 @@ export default function AdminDashboard() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {/* Employee-wise progress */}
         <Card>
           <CardHeader>
@@ -242,36 +242,6 @@ export default function AdminDashboard() {
                   )}
                 </tbody>
               </table>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Critical notifications */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Critical Notifications</CardTitle>
-            <CardDescription>
-              Items requiring your attention
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {data.criticalNotifications && data.criticalNotifications.length > 0 ? (
-                data.criticalNotifications.map((notif: any) => (
-                  <div key={notif.id} className="flex items-start gap-3 p-3 rounded-lg border border-red-100 bg-red-50">
-                    <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
-                    <div>
-                      <div className="text-sm font-medium text-slate-900">{notif.title || "Alert"}</div>
-                      <div className="text-xs text-slate-500">{notif.message || ""}</div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-center py-8 text-slate-400 text-sm">
-                  <CheckCircle2 className="mx-auto h-6 w-6 mb-2 text-green-400" />
-                  No critical notifications
-                </div>
-              )}
             </div>
           </CardContent>
         </Card>

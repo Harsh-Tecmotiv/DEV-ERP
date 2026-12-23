@@ -133,7 +133,6 @@ export class DashboardService {
         assignee: t.assignee.email,
         dueDate: t.dueDate,
       })),
-      criticalNotifications: [], // populated below
     };
   }
 

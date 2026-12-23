@@ -361,7 +361,6 @@ export const dashboardApi = {
       blockedTasks: number;
       employeeProgress: any[];
       upcomingDeadlines: any[];
-      criticalNotifications: any[];
     }>(`${API_BASE}/dashboard/admin`),
 
   subAdmin: () =>
