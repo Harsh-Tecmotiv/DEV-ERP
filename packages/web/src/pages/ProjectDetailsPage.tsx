@@ -391,8 +391,8 @@ export default function ProjectDetailsPage() {
                     </div>
                   </div>
                   <p className="mt-1.5 font-semibold text-ink">{t.title}</p>
-                  <div className="mt-2 flex items-center justify-between text-xs text-ink-soft">
-                    <span>{t.assignee?.email}</span>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 text-xs text-ink-soft">
+                    <span className="min-w-0 truncate">{t.assignee?.email}</span>
                     {t.dueDate ? (
                       <span>Due {formatDate(t.dueDate)}</span>
                     ) : null}

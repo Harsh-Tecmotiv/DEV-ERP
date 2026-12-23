@@ -131,7 +131,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                       <Link
                         to={item.href}
                         onClick={onClose}
-                        className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
+                        className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 min-h-11 md:min-h-0 text-[13px] font-medium transition-colors ${
                           active
                             ? "bg-primary-soft text-primary"
                             : "text-ink hover:bg-subtle hover:text-ink"

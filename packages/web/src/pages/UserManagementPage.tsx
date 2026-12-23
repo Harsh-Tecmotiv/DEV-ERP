@@ -303,12 +303,12 @@ export default function UserManagementPage() {
                       {item.isActive ? "Active" : "Inactive"}
                     </Badge>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <Badge variant="outline">
                       {item.role.charAt(0).toUpperCase() + item.role.slice(1).toLowerCase()}
                     </Badge>
                     {item.role !== "ADMIN" ? (
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap justify-end gap-2">
                         {item.isActive && item.id !== user?.id ? (
                           <Button variant="ghost" size="sm" onClick={() => void handleNewPassword(item)}>
                             {item.lastLoginAt ? "Reset password" : "Resend invite"}

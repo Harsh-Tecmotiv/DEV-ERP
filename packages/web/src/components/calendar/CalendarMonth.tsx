@@ -51,8 +51,13 @@ export function CalendarMonth({
           return (
             <div
               key={toDateKey(day)}
-              onClick={() => onAddEvent?.(day)}
-              className={`group min-h-[4.5rem] cursor-pointer border-b border-r border-line p-1 transition-colors hover:bg-primary-soft/20 sm:min-h-[6.5rem] sm:p-1.5 md:min-h-[7rem] ${
+              onClick={() =>
+                // A phone cell is too small for entries, so tapping it opens the day
+                window.matchMedia("(max-width: 639px)").matches
+                  ? onSelectDay(day)
+                  : onAddEvent?.(day)
+              }
+              className={`group min-h-[4.5rem] min-w-0 cursor-pointer border-b border-r border-line p-1 transition-colors hover:bg-primary-soft/20 sm:min-h-[6.5rem] sm:p-1.5 md:min-h-[7rem] ${
                 outside
                   ? "bg-subtle/70"
                   : isWeekend
@@ -60,7 +65,7 @@ export function CalendarMonth({
                     : "bg-surface"
               }`}
             >
-              <div className="mb-1 flex items-center justify-between">
+              <div className="mb-1 flex flex-col items-center sm:flex-row sm:justify-between">
                 <button
                   type="button"
                   onClick={(e) => {
@@ -68,7 +73,7 @@ export function CalendarMonth({
                     onSelectDay(day);
                   }}
                   title="Open day view"
-                  className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold sm:text-xs ${
+                  className={`flex h-11 w-full !min-w-0 items-center justify-center rounded-full text-xs font-semibold sm:h-6 sm:w-6 ${
                     isSameDay(day, today)
                       ? "bg-primary text-on-accent"
                       : outside
@@ -81,36 +86,29 @@ export function CalendarMonth({
                   {day.getDate()}
                 </button>
                 {dayEntries.length > MAX_PER_CELL ? (
-                  <span className="text-[10px] font-medium text-muted">
+                  <span className="hidden text-[10px] font-medium text-muted sm:inline">
                     {dayEntries.length}
                   </span>
                 ) : onAddEvent ? (
-                  <span className="text-[11px] font-medium text-muted opacity-0 transition-opacity group-hover:opacity-100">
+                  <span className="hidden text-[11px] font-medium text-muted opacity-0 sm:inline transition-opacity group-hover:opacity-100">
                     +
                   </span>
                 ) : null}
               </div>
-              <div className="space-y-0.5 sm:space-y-1">
-                {dayEntries.slice(0, MAX_PER_CELL).map((entry, idx) => (
-                  <div
+              {dayEntries.length > 0 ? (
+                <p className="text-center text-[11px] font-semibold text-primary sm:hidden">
+                  {dayEntries.length}
+                  <span className="sr-only"> items</span>
+                </p>
+              ) : null}
+              <div className="hidden space-y-1 sm:block">
+                {dayEntries.slice(0, MAX_PER_CELL).map((entry) => (
+                  <CalendarEntryPill
                     key={`${entry.id}-${toDateKey(day)}`}
-                    className={idx >= 2 ? "hidden sm:block" : undefined}
-                  >
-                    <CalendarEntryPill entry={entry} onClick={onSelect} />
-                  </div>
+                    entry={entry}
+                    onClick={onSelect}
+                  />
                 ))}
-                {dayEntries.length > 2 ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelectDay(day);
-                    }}
-                    className="w-full rounded px-1 py-0.5 text-left text-[10px] font-medium text-muted hover:bg-subtle sm:hidden"
-                  >
-                    +{dayEntries.length - 2}
-                  </button>
-                ) : null}
                 {dayEntries.length > MAX_PER_CELL ? (
                   <button
                     type="button"

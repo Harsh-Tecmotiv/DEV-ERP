@@ -51,6 +51,13 @@
   --c-info-soft: 35 46 64;
 }
 
+@layer components {
+  /* A grid with no columns set would grow to its widest child and push the page sideways */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -63,6 +70,26 @@
   body {
     @apply bg-paper font-sans text-ink antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  /* Phones: 44px touch targets, and 16px fields so iOS does not zoom on focus */
+  @media (max-width: 767px) {
+    button,
+    select,
+    textarea,
+    input:not([type="checkbox"]):not([type="radio"]) {
+      min-height: 44px;
+    }
+
+    button {
+      min-width: 44px;
+    }
+
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   input[type="checkbox"],

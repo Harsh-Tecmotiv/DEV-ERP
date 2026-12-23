@@ -155,7 +155,7 @@ export function TaskBoard({ tasks, movingId, onMove, onDelete }: TaskBoardProps)
                               e.stopPropagation();
                               onDelete(task);
                             }}
-                            className="rounded p-0.5 text-muted opacity-0 transition-opacity hover:bg-danger-soft hover:text-danger group-hover:opacity-100"
+                            className="rounded p-0.5 text-muted transition-opacity hover:bg-danger-soft hover:text-danger md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
