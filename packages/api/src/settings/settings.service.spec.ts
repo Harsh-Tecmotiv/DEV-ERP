@@ -20,20 +20,20 @@ describe("SettingsService", () => {
 
     expect(result.settings).toHaveLength(Object.keys(SETTING_DEFINITIONS).length);
     expect(
-      result.settings.find((s) => s.key === "reporting.workdayHours")?.value,
-    ).toBe(8);
+      result.settings.find((s) => s.key === "organization.timezone")?.value,
+    ).toBe("Asia/Kolkata");
   });
 
   it("prefers a stored value over the default", async () => {
     prisma.systemSetting.findMany.mockResolvedValue([
-      { key: "organization.name", value: "Acme Corp", category: "Organization" },
+      { key: "organization.timezone", value: "Europe/Berlin", category: "Organization" },
     ]);
 
     const result = await service.getAll();
 
     expect(
-      result.settings.find((s) => s.key === "organization.name")?.value,
-    ).toBe("Acme Corp");
+      result.settings.find((s) => s.key === "organization.timezone")?.value,
+    ).toBe("Europe/Berlin");
   });
 
   it("rejects an unknown key", async () => {
@@ -44,34 +44,34 @@ describe("SettingsService", () => {
 
   it("rejects a value of the wrong type", async () => {
     await expect(
-      service.update({ "reporting.workdayHours": "eight" }, "admin-1"),
+      service.update({ "organization.timezone": "Mars/Olympus" }, "admin-1"),
     ).rejects.toThrow(BadRequestException);
   });
 
   it("upserts valid values with the acting admin and returns merged settings", async () => {
     prisma.systemSetting.findMany.mockResolvedValue([
-      { key: "organization.name", value: "Acme Corp", category: "Organization" },
+      { key: "organization.timezone", value: "Europe/Berlin", category: "Organization" },
     ]);
 
     const result = await service.update(
-      { "organization.name": "Acme Corp" },
+      { "organization.timezone": "Europe/Berlin" },
       "admin-1",
     );
 
     expect(prisma.systemSetting.upsert).toHaveBeenCalledWith({
-      where: { key: "organization.name" },
+      where: { key: "organization.timezone" },
       create: expect.objectContaining({
-        key: "organization.name",
-        value: "Acme Corp",
+        key: "organization.timezone",
+        value: "Europe/Berlin",
         updatedById: "admin-1",
       }),
       update: expect.objectContaining({
-        value: "Acme Corp",
+        value: "Europe/Berlin",
         updatedById: "admin-1",
       }),
     });
     expect(
-      result.settings.find((s) => s.key === "organization.name")?.value,
-    ).toBe("Acme Corp");
+      result.settings.find((s) => s.key === "organization.timezone")?.value,
+    ).toBe("Europe/Berlin");
   });
 });

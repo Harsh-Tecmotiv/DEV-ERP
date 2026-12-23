@@ -74,9 +74,18 @@ export class NotificationService {
       });
     }
 
+    // An Admin can switch a channel off for the whole organisation.
+    const stored =
+      (await this.prisma.systemSetting.findMany({
+        where: {
+          key: { in: ["notifications.emailEnabled", "notifications.pushEnabled"] },
+        },
+      })) ?? [];
+    const off = new Set(stored.filter((s) => s.value === false).map((s) => s.key));
+
     // Browser push and email are best-effort side effects: the row is already
     // persisted, so a slow or failing delivery must not fail the request.
-    if (preferences.push !== false) {
+    if (preferences.push !== false && !off.has("notifications.pushEnabled")) {
       void this.pushService
         .sendToUser(data.userId, {
           title: notification.title,
@@ -93,7 +102,7 @@ export class NotificationService {
     }
 
     const email = notification.user?.email;
-    if (email && preferences.email !== false) {
+    if (email && preferences.email !== false && !off.has("notifications.emailEnabled")) {
       void this.emailService
         .sendNotification(email, notification.title, notification.content)
         .catch((err: any) =>

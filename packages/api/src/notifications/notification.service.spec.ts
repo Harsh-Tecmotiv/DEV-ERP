@@ -36,6 +36,23 @@ describe("NotificationService", () => {
   });
 
   describe("createNotification", () => {
+    it("sends no email once an Admin has switched email off", async () => {
+      prisma.systemSetting.findMany.mockResolvedValueOnce([
+        { key: "notifications.emailEnabled", value: false },
+      ]);
+      prisma.notification.create.mockResolvedValue({
+        id: "notif-2",
+        title: "T",
+        content: "C",
+        user: { email: "emp@erp.test" },
+      });
+
+      await service.createNotification({ userId: "user-1", type: "X", title: "T", content: "C" });
+
+      expect(emailService.sendNotification).not.toHaveBeenCalled();
+      expect(pushService.sendToUser).toHaveBeenCalled();
+    });
+
     it("should create a notification", async () => {
       prisma.notification.create.mockResolvedValue({
         id: "notif-1",

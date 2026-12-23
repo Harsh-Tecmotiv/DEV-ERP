@@ -10,16 +10,6 @@ interface SettingDefinition {
 }
 
 export const SETTING_DEFINITIONS: Record<string, SettingDefinition> = {
-  "organization.name": {
-    category: "Organization",
-    defaultValue: "ERP Personnel",
-    schema: z.string().min(1),
-  },
-  "organization.email": {
-    category: "Organization",
-    defaultValue: "",
-    schema: z.string().email().or(z.literal("")),
-  },
   "organization.timezone": {
     category: "Organization",
     defaultValue: DEFAULT_TIME_ZONE,
@@ -32,16 +22,6 @@ export const SETTING_DEFINITIONS: Record<string, SettingDefinition> = {
       }
     }, "Unknown time zone, use a name such as Asia/Kolkata"),
   },
-  "users.defaultRole": {
-    category: "User management",
-    defaultValue: "EMPLOYEE",
-    schema: z.enum(["SUB_ADMIN", "EMPLOYEE"]),
-  },
-  "users.allowSubAdminInvites": {
-    category: "User management",
-    defaultValue: false,
-    schema: z.boolean(),
-  },
   "notifications.emailEnabled": {
     category: "Notifications",
     defaultValue: true,
@@ -51,26 +31,6 @@ export const SETTING_DEFINITIONS: Record<string, SettingDefinition> = {
     category: "Notifications",
     defaultValue: true,
     schema: z.boolean(),
-  },
-  "notifications.reminderHour": {
-    category: "Notifications",
-    defaultValue: 9,
-    schema: z.number().int().min(0).max(23),
-  },
-  "reporting.workdayHours": {
-    category: "Reporting",
-    defaultValue: 8,
-    schema: z.number().positive().max(24),
-  },
-  "system.itemsPerPage": {
-    category: "System",
-    defaultValue: 20,
-    schema: z.number().int().min(5).max(200),
-  },
-  "system.dateFormat": {
-    category: "System",
-    defaultValue: "yyyy-mm-dd",
-    schema: z.enum(["yyyy-mm-dd", "dd/mm/yyyy", "mm/dd/yyyy"]),
   },
   "workload.gradeWeights": {
     category: "Workload",

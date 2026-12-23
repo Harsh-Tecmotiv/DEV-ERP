@@ -16,6 +16,15 @@ function toast(title: string, description: string, type: "success" | "error" = "
   (window as any).__erpToast?.({ title, description, type });
 }
 
+const SETTING_LABELS: Record<string, string> = {
+  "organization.timezone": "Time zone (decides what counts as today)",
+  "notifications.emailEnabled": "Send notification emails",
+  "notifications.pushEnabled": "Send browser notifications",
+  "workload.gradeWeights": "Points per difficulty grade",
+  "workload.gradeLabels": "Difficulty grade names",
+  "workload.thresholds": "Workload limits (points)",
+};
+
 const inputClass =
   "flex h-10 w-full rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-500";
 
@@ -402,8 +411,7 @@ export default function SettingsPage() {
           <CardHeader>
             <CardTitle>Admin Settings</CardTitle>
             <p className="text-xs text-slate-400">
-              Organization, user management, notifications, reporting, and
-              system preferences.
+              Time zone, notifications and workload scoring.
             </p>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -415,11 +423,40 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {items.map((item) => {
                     const value = settingValues[item.key];
+                    const label = SETTING_LABELS[item.key] ?? item.key;
+                    if (value && typeof value === "object") {
+                      const fields = value as Record<string, string | number>;
+                      return (
+                        <fieldset key={item.key} className="space-y-1">
+                          <legend className="text-xs font-medium text-slate-500">{label}</legend>
+                          {Object.entries(fields).map(([name, field]) => (
+                            <label key={name} className="flex items-center gap-2">
+                              <span className="w-20 text-xs text-slate-500">{name}</span>
+                              <input
+                                type={typeof field === "number" ? "number" : "text"}
+                                value={field}
+                                onChange={(e) =>
+                                  setSettingValues((current) => ({
+                                    ...current,
+                                    [item.key]: {
+                                      ...fields,
+                                      [name]:
+                                        typeof field === "number"
+                                          ? Number(e.target.value)
+                                          : e.target.value,
+                                    },
+                                  }))
+                                }
+                                className={inputClass}
+                              />
+                            </label>
+                          ))}
+                        </fieldset>
+                      );
+                    }
                     return (
                       <label key={item.key} className="space-y-1">
-                        <span className="text-xs font-medium text-slate-500">
-                          {item.key}
-                        </span>
+                        <span className="text-xs font-medium text-slate-500">{label}</span>
                         {typeof value === "boolean" ? (
                           <input
                             type="checkbox"
