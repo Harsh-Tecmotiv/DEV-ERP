@@ -173,10 +173,8 @@ export class WorkloadService {
               id: true,
               projectId: true,
               difficultyGrade: true,
-              subtasks: {
-                where: { status: { not: TaskStatus.COMPLETED } },
-                select: { id: true },
-              },
+              // All siblings: a share must not grow as the others are completed
+              subtasks: { select: { id: true } },
             },
           },
         },
