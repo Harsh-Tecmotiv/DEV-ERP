@@ -1,4 +1,6 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { ForbiddenException,
+  Injectable,
+  NotFoundException, Logger } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { EmailService } from "./email.service";
 import { NotificationEventsService } from "./notification-events.service";
@@ -222,11 +224,11 @@ export class NotificationService {
     });
 
     if (!notification) {
-      throw new Error("Notification not found");
+      throw new NotFoundException("Notification not found");
     }
 
     if (notification.userId !== userId) {
-      throw new Error("You cannot mark this notification as read");
+      throw new ForbiddenException("You cannot mark this notification as read");
     }
 
     const updated = await this.prisma.notification.update({

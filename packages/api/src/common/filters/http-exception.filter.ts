@@ -1,9 +1,11 @@
-import { ExceptionFilter, Catch, ArgumentsHost, HttpException } from "@nestjs/common";
+import { ExceptionFilter, Catch, ArgumentsHost, HttpException, Logger } from "@nestjs/common";
 import { ZodError } from "zod";
 import { ApiError } from "@erp/shared";
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpExceptionFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse();
@@ -28,8 +30,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
       status = 400;
       code = "VALIDATION_ERROR";
       message = exception.issues[0]?.message ?? "Invalid request";
-    } else if (exception instanceof Error) {
-      message = exception.message;
+    } else if ((exception as Error)?.name === "PrismaClientValidationError") {
+      status = 400;
+      code = "VALIDATION_ERROR";
+      message = "Invalid request";
+    } else {
+      // Details stay in the server log; the client gets the generic message
+      this.logger.error(
+        `${request.method} ${request.url}`,
+        (exception as Error)?.stack ?? String(exception),
+      );
     }
 
     const errorBody: ApiError = {
