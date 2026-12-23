@@ -59,9 +59,18 @@ export default function UserManagementPage() {
     loadUsers();
   }, [loadUsers]);
 
-  const managers = items.filter(
-    (u) => (u.role === "ADMIN" || u.role === "SUB_ADMIN") && u.isActive && u.id !== editingId,
-  );
+  // Loaded apart from the table: a filtered or searched table hides managers
+  const [allManagers, setAllManagers] = useState<any[]>([]);
+  useEffect(() => {
+    Promise.all(
+      (["ADMIN", "SUB_ADMIN"] as const).map((role) =>
+        usersApi.list({ role, isActive: true, limit: 100 }),
+      ),
+    )
+      .then((pages) => setAllManagers(pages.flatMap((p) => p.users || [])))
+      .catch((e) => setError(e?.message || "Failed to load managers"));
+  }, [items]);
+  const managers = allManagers.filter((u) => u.id !== editingId);
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -89,7 +98,7 @@ export default function UserManagementPage() {
     setModalError(null);
     try {
       if (editingId) {
-        const selectedManager = items.find((m) => m.id === formManagerId);
+        const selectedManager = allManagers.find((m) => m.id === formManagerId);
         const subAdminId =
           formRole === "EMPLOYEE" && selectedManager?.role === "SUB_ADMIN"
             ? selectedManager.id
@@ -97,7 +106,8 @@ export default function UserManagementPage() {
         await usersApi.update(editingId, {
           role: formRole,
           department: formDepartment.trim() || undefined,
-          ...(formManagerId ? { reportingManagerId: formManagerId, subAdminId } : {}),
+          // Unknown manager (list not loaded): leave the assignment untouched
+          ...(selectedManager ? { reportingManagerId: formManagerId, subAdminId } : {}),
         });
       } else {
         const invited = await authApi.inviteUser({
