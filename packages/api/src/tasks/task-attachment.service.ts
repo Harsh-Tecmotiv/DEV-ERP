@@ -6,7 +6,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { assertTaskAccess, TaskAccessUser } from "./task-access.helper";
-import { Role } from "@erp/shared";
+import { MAX_ATTACHMENT_BYTES, Role } from "@erp/shared";
 
 interface CurrentUser {
   id: string;
@@ -15,12 +15,25 @@ interface CurrentUser {
   isActive: boolean;
 }
 
-interface UploadAttachmentInput {
-  fileName: string;
-  filePath: string;
-  fileSize: number;
-  mimeType?: string;
+export interface UploadedAttachment {
+  originalname: string;
+  mimetype: string;
+  size: number;
+  buffer: Buffer;
 }
+
+const MAX_ATTACHMENTS_PER_TASK = 20;
+
+/** Everything except the file itself, which only the download route returns. */
+export const ATTACHMENT_SELECT = {
+  id: true,
+  fileName: true,
+  fileSize: true,
+  mimeType: true,
+  uploadedAt: true,
+  uploadedById: true,
+  uploadedBy: { select: { id: true, email: true } },
+} as const;
 
 @Injectable()
 export class TaskAttachmentService {
@@ -28,32 +41,43 @@ export class TaskAttachmentService {
 
   async uploadAttachment(
     taskId: string,
-    data: UploadAttachmentInput,
+    file: UploadedAttachment | undefined,
     currentUser: CurrentUser,
   ) {
-    if (!data.fileName || data.fileName.trim().length === 0) {
-      throw new BadRequestException("File name is required");
+    if (!file || file.size === 0) {
+      throw new BadRequestException("Choose a file that is not empty");
+    }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      throw new BadRequestException("Files can be at most 5 MB");
     }
 
     const task = await this.prisma.task.findUnique({ where: { id: taskId } });
     if (!task) {
       throw new NotFoundException("Task not found");
     }
-
     await assertTaskAccess(this.prisma, task, currentUser);
+
+    if (
+      (await this.prisma.taskAttachment.count({ where: { taskId } })) >=
+      MAX_ATTACHMENTS_PER_TASK
+    ) {
+      throw new BadRequestException(`A task can hold ${MAX_ATTACHMENTS_PER_TASK} files`);
+    }
+
+    // The upload parser reads names as latin1; browsers send UTF-8
+    const fileName =
+      Buffer.from(file.originalname, "latin1").toString("utf8").trim().slice(0, 200) || "file";
 
     const attachment = await this.prisma.taskAttachment.create({
       data: {
-        fileName: data.fileName.trim(),
-        filePath: data.filePath,
-        fileSize: data.fileSize,
-        mimeType: data.mimeType || null,
+        fileName,
+        data: file.buffer,
+        fileSize: file.size,
+        mimeType: file.mimetype || null,
         taskId,
         uploadedById: currentUser.id,
       },
-      include: {
-        uploadedBy: { select: { id: true, email: true } },
-      },
+      select: ATTACHMENT_SELECT,
     });
 
     await this.prisma.taskActivity.create({
@@ -61,39 +85,48 @@ export class TaskAttachmentService {
         taskId,
         action: "ATTACHMENT_ADDED",
         actorId: currentUser.id,
-        metadata: { attachmentId: attachment.id, fileName: data.fileName },
+        metadata: { attachmentId: attachment.id, fileName },
       },
     });
 
     return attachment;
   }
 
-  async listAttachments(taskId: string, currentUser?: TaskAccessUser) {
-    if (currentUser) {
-      await assertTaskAccess(this.prisma, taskId, currentUser);
-    }
+  async listAttachments(taskId: string, currentUser: TaskAccessUser) {
+    await assertTaskAccess(this.prisma, taskId, currentUser);
     const attachments = await this.prisma.taskAttachment.findMany({
       where: { taskId },
       orderBy: { uploadedAt: "desc" },
-      include: {
-        uploadedBy: { select: { id: true, email: true } },
-      },
+      select: ATTACHMENT_SELECT,
     });
 
     return { attachments };
   }
 
+  async getFile(attachmentId: string, currentUser: TaskAccessUser) {
+    const attachment = await this.prisma.taskAttachment.findUnique({
+      where: { id: attachmentId },
+      select: { taskId: true, fileName: true, data: true },
+    });
+    if (!attachment) {
+      throw new NotFoundException("Attachment not found");
+    }
+    await assertTaskAccess(this.prisma, attachment.taskId, currentUser);
+    return { fileName: attachment.fileName, data: Buffer.from(attachment.data) };
+  }
+
   async deleteAttachment(attachmentId: string, currentUser: CurrentUser) {
     const attachment = await this.prisma.taskAttachment.findUnique({
       where: { id: attachmentId },
-      include: { task: true },
+      select: { taskId: true, uploadedById: true },
     });
 
     if (!attachment) {
       throw new NotFoundException("Attachment not found");
     }
 
-    // Only uploader or Admin can delete
+    // Only the uploader (while they can still see the task) or an Admin
+    await assertTaskAccess(this.prisma, attachment.taskId, currentUser);
     if (
       attachment.uploadedById !== currentUser.id &&
       currentUser.role !== Role.ADMIN
@@ -101,6 +134,10 @@ export class TaskAttachmentService {
       throw new ForbiddenException("You cannot delete this attachment");
     }
 
-    return this.prisma.taskAttachment.delete({ where: { id: attachmentId } });
+    await this.prisma.taskAttachment.delete({
+      where: { id: attachmentId },
+      select: { id: true },
+    });
+    return { id: attachmentId };
   }
 }

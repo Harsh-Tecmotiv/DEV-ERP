@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { CompleteOverrideModal, needsSubtaskOverride } from "@/components/tasks/CompleteOverrideModal";
+import { TaskAttachments } from "@/components/tasks/TaskAttachments";
 import { WorkloadWarningModal } from "@/components/tasks/WorkloadWarningModal";
 import {
   Card,
@@ -91,6 +92,11 @@ export default function TaskDetailsPage() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  // Re-reads the task without the full-page spinner
+  const refresh = useCallback(async () => {
+    if (id) setTask(await tasksApi.get(id));
+  }, [id]);
 
   useEffect(() => {
     if (!isManager || !subtaskModalOpen) return;
@@ -503,25 +509,14 @@ export default function TaskDetailsPage() {
               </div>
             </div>
 
-            {task.attachments?.length > 0 && (
-              <div>
-                <p className="text-xs uppercase tracking-wide text-slate-400">
-                  Attachments
-                </p>
-                <ul className="mt-1 space-y-1">
-                  {task.attachments.map((attachment: any) => (
-                    <li key={attachment.id} className="text-sm">
-                      <span className="text-slate-700">
-                        {attachment.fileName}
-                      </span>{" "}
-                      <span className="text-xs text-slate-400">
-                        {attachment.mimeType}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <TaskAttachments
+              taskId={task.id}
+              attachments={task.attachments ?? []}
+              canUpload={canActOnTask}
+              userId={user?.id}
+              isAdmin={user?.role === "ADMIN"}
+              onChanged={refresh}
+            />
           </CardContent>
         </Card>
 

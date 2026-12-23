@@ -391,3 +391,6 @@ export const paginationSchema = z.object({
 });
 
 export type PaginationInput = z.infer<typeof paginationSchema>;
+
+/** Files are kept in the database, so the cap stays small. */
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;

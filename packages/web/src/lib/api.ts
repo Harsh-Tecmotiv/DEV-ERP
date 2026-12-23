@@ -35,7 +35,8 @@ async function request<T>(
 ): Promise<T> {
   const res = await fetch(input, {
     headers: {
-      "Content-Type": "application/json",
+      // FormData needs the browser to write the multipart boundary itself
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(init?.headers || {}),
     },
     ...init,
@@ -196,6 +197,23 @@ export const usersApi = {
 };
 
 export const tasksApi = {
+  uploadAttachment: (taskId: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<any>(`${API_BASE}/tasks/${taskId}/attachments`, {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  attachmentUrl: (attachmentId: string) =>
+    `${API_BASE}/tasks/attachments/${attachmentId}/download`,
+
+  removeAttachment: (attachmentId: string) =>
+    request<{ id: string }>(`${API_BASE}/tasks/attachments/${attachmentId}`, {
+      method: "DELETE",
+    }),
+
   listAll: (params?: {
     status?: string;
     priority?: string;

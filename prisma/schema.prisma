@@ -117,7 +117,6 @@ model User {
   createdSubtasks       Subtask[]       @relation("SubtaskCreator")
   assignedSubtasks      Subtask[]       @relation("SubtaskAssignee")
   subtaskComments       SubtaskComment[]
-  subtaskAttachments    SubtaskAttachment[]
   subtaskActivities     SubtaskActivity[]
 
   @@index([role, isActive])
@@ -255,29 +254,11 @@ model Subtask {
   updatedAt                    DateTime         @updatedAt
 
   comments                     SubtaskComment[]
-  attachments                  SubtaskAttachment[]
   activities                   SubtaskActivity[]
 
   @@index([taskId, status])
   @@index([assigneeId, status])
   @@index([dueDate])
-}
-
-model SubtaskAttachment {
-  id           String   @id @default(uuid()) @db.Uuid
-  fileName     String
-  filePath     String
-  fileSize     Int
-  mimeType     String?
-  uploadedAt   DateTime @default(now())
-
-  subtaskId    String   @db.Uuid
-  subtask      Subtask  @relation(fields: [subtaskId], references: [id], onDelete: Cascade)
-
-  uploadedById String   @db.Uuid
-  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
-
-  @@index([subtaskId])
 }
 
 model SubtaskComment {
@@ -316,7 +297,7 @@ model SubtaskActivity {
 model TaskAttachment {
   id          String   @id @default(uuid()) @db.Uuid
   fileName    String
-  filePath    String
+  data        Bytes
   fileSize    Int
   mimeType    String?
   uploadedAt  DateTime @default(now())

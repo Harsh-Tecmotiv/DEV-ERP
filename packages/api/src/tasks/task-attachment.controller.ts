@@ -3,25 +3,19 @@ import {
   Post,
   Get,
   Delete,
-  Body,
   Param,
-  UseGuards,
   HttpCode,
   HttpStatus,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from "@nestjs/common";
-import { AuthGuard } from "../auth/guards/auth.guard";
-import { Role } from "@erp/shared";
-import { TaskAttachmentService } from "./task-attachment.service";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { Response } from "express";
+import { MAX_ATTACHMENT_BYTES, Role } from "@erp/shared";
+import { TaskAttachmentService, UploadedAttachment } from "./task-attachment.service";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { Auth } from "../common/decorators/auth.decorator";
-import { z } from "zod";
-
-const uploadAttachmentSchema = z.object({
-  fileName: z.string().min(1, "File name is required"),
-  filePath: z.string().min(1, "File path is required"),
-  fileSize: z.number().positive("File size must be positive"),
-  mimeType: z.string().optional(),
-});
 
 @Controller("tasks")
 export class TaskAttachmentController {
@@ -30,19 +24,34 @@ export class TaskAttachmentController {
   @Post(":id/attachments")
   @HttpCode(HttpStatus.CREATED)
   @Auth(Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE)
+  @UseInterceptors(
+    FileInterceptor("file", { limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1, fields: 0 } }),
+  )
   async uploadAttachment(
     @Param("id") id: string,
-    @Body() body: any,
+    @UploadedFile() file: UploadedAttachment | undefined,
     @CurrentUser() user: any,
   ) {
-    const data = uploadAttachmentSchema.parse(body);
-    return this.taskAttachmentService.uploadAttachment(id, data, user);
+    return this.taskAttachmentService.uploadAttachment(id, file, user);
   }
 
   @Get(":id/attachments")
   @Auth(Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE)
   async listAttachments(@Param("id") id: string, @CurrentUser() user: any) {
     return this.taskAttachmentService.listAttachments(id, user);
+  }
+
+  @Get("attachments/:id/download")
+  @Auth(Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE)
+  async download(@Param("id") id: string, @CurrentUser() user: any, @Res() res: Response) {
+    const file = await this.taskAttachmentService.getFile(id, user);
+    // Always a download of opaque bytes: an uploaded HTML file must never
+    // be rendered on this origin, whatever type the uploader claimed.
+    res.attachment(file.fileName);
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.end(file.data);
   }
 
   @Delete("attachments/:id")

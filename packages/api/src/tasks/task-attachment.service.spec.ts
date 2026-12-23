@@ -1,117 +1,62 @@
-import { Test } from "@nestjs/testing";
-import { TaskAttachmentService } from "./task-attachment.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { mockPrismaService } from "../__mocks__/prisma.mock";
-import { Role } from "@erp/shared";
+import { MAX_ATTACHMENT_BYTES, Role } from "@erp/shared";
+import { TaskAttachmentService } from "./task-attachment.service";
 
 describe("TaskAttachmentService", () => {
   let service: TaskAttachmentService;
-  let prisma: typeof mockPrismaService;
+  const prisma = mockPrismaService;
 
-  const admin = { id: "admin-1", email: "admin@erp.test", role: Role.ADMIN, isActive: true };
   const employee = { id: "emp-1", email: "emp@erp.test", role: Role.EMPLOYEE, isActive: true };
-
-  const attachment = {
-    id: "attachment-1",
-    fileName: "design.pdf",
-    filePath: "/uploads/task-1/design.pdf",
-    fileSize: 1024,
-    mimeType: "application/pdf",
-    taskId: "task-1",
-    uploadedById: "emp-1",
-    uploadedAt: new Date(),
+  const outsider = { id: "emp-2", email: "emp2@erp.test", role: Role.EMPLOYEE, isActive: true };
+  const task = { id: "task-1", assigneeId: "emp-1", createdById: "admin-1" };
+  const file = {
+    originalname: "design.pdf",
+    mimetype: "application/pdf",
+    size: 4,
+    buffer: Buffer.from("data"),
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    service = new TaskAttachmentService(
-      mockPrismaService as unknown as PrismaService,
-    );
-    prisma = mockPrismaService;
+    jest.resetAllMocks();
+    service = new TaskAttachmentService(prisma as unknown as PrismaService);
+    prisma.task.findUnique.mockResolvedValue(task);
+    prisma.taskAttachment.count.mockResolvedValue(0);
+    prisma.taskAttachment.create.mockResolvedValue({ id: "a1", fileName: "design.pdf" });
   });
 
-  describe("uploadAttachment", () => {
-    it("should record attachment metadata", async () => {
-      prisma.task.findUnique.mockResolvedValue({ id: "task-1", assigneeId: "emp-1" });
-      prisma.taskAttachment.create.mockResolvedValue(attachment);
-      prisma.taskActivity.create.mockResolvedValue({});
+  it("stores the file and never selects it back", async () => {
+    await service.uploadAttachment("task-1", file, employee);
 
-      const result = await service.uploadAttachment(
-        "task-1",
-        {
-          fileName: "design.pdf",
-          filePath: "/uploads/task-1/design.pdf",
-          fileSize: 1024,
-          mimeType: "application/pdf",
-        },
-        employee,
-      );
-
-      expect(prisma.taskAttachment.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            fileName: "design.pdf",
-            filePath: "/uploads/task-1/design.pdf",
-            fileSize: 1024,
-            mimeType: "application/pdf",
-            taskId: "task-1",
-            uploadedById: "emp-1",
-          }),
-        }),
-      );
-      expect(result.fileName).toBe("design.pdf");
-    });
-
-    it("should reject attachment on non-existent task", async () => {
-      prisma.task.findUnique.mockResolvedValue(null);
-
-      await expect(
-        service.uploadAttachment(
-          "task-99",
-          { fileName: "x.pdf", filePath: "/x.pdf", fileSize: 1 },
-          employee,
-        ),
-      ).rejects.toThrow("not found");
-    });
+    const call = prisma.taskAttachment.create.mock.calls[0][0];
+    expect(call.data).toMatchObject({ fileName: "design.pdf", data: file.buffer, fileSize: 4 });
+    expect(call.select.data).toBeUndefined();
   });
 
-  describe("listAttachments", () => {
-    it("should return attachments for a task", async () => {
-      prisma.taskAttachment.findMany.mockResolvedValue([attachment]);
-      prisma.taskAttachment.count.mockResolvedValue(1);
-
-      const result = await service.listAttachments("task-1");
-
-      expect(result.attachments.length).toBe(1);
-      expect(result.attachments[0].fileName).toBe("design.pdf");
-    });
+  it("rejects empty and oversized files", async () => {
+    await expect(service.uploadAttachment("task-1", undefined, employee)).rejects.toThrow("not empty");
+    await expect(
+      service.uploadAttachment("task-1", { ...file, size: MAX_ATTACHMENT_BYTES + 1 }, employee),
+    ).rejects.toThrow("at most 5 MB");
+    expect(prisma.taskAttachment.create).not.toHaveBeenCalled();
   });
 
-  describe("deleteAttachment", () => {
-    it("should allow uploader to delete their attachment", async () => {
-      prisma.taskAttachment.findUnique.mockResolvedValue({
-        ...attachment,
-        uploadedById: "emp-1",
-      });
-      prisma.taskAttachment.delete.mockResolvedValue({});
-
-      await service.deleteAttachment("attachment-1", employee);
-
-      expect(prisma.taskAttachment.delete).toHaveBeenCalledWith({
-        where: { id: "attachment-1" },
-      });
+  it("refuses upload and download to someone without access to the task", async () => {
+    prisma.taskAttachment.findUnique.mockResolvedValue({
+      taskId: "task-1",
+      fileName: "design.pdf",
+      data: file.buffer,
     });
 
-    it("should not allow non-uploader to delete", async () => {
-      const otherUser = { id: "emp-2", email: "emp2@erp.test", role: Role.EMPLOYEE, isActive: true };
-      prisma.taskAttachment.findUnique.mockResolvedValue({
-        ...attachment,
-        uploadedById: "emp-1",
-      });
+    await expect(service.uploadAttachment("task-1", file, outsider)).rejects.toThrow("cannot access");
+    await expect(service.getFile("a1", outsider)).rejects.toThrow("cannot access");
+    await expect(service.getFile("a1", employee)).resolves.toMatchObject({ fileName: "design.pdf" });
+  });
 
-      await expect(
-        service.deleteAttachment("attachment-1", otherUser),
-      ).rejects.toThrow("cannot delete this attachment");
-    });
+  it("lets only the uploader or an Admin delete", async () => {
+    prisma.taskAttachment.findUnique.mockResolvedValue({ taskId: "task-1", uploadedById: "admin-1" });
+
+    await expect(service.deleteAttachment("a1", employee)).rejects.toThrow("cannot delete");
+    expect(prisma.taskAttachment.delete).not.toHaveBeenCalled();
   });
 });

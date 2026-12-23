@@ -19,6 +19,8 @@ import {
   Role,
   NotificationCategory, toCalendarDate } from "@erp/shared";
 
+import { ATTACHMENT_SELECT } from "./task-attachment.service";
+
 interface CurrentUser {
   id: string;
   email: string;
@@ -248,9 +250,10 @@ export class TasksService {
           },
         },
         blockers: { orderBy: { blockedDate: "desc" }, take: 1 },
+        // select, not include: the file bytes must not travel with the task
         attachments: {
           orderBy: { uploadedAt: "desc" },
-          include: { uploadedBy: { select: { id: true, email: true } } },
+          select: ATTACHMENT_SELECT,
         },
         comments: {
           orderBy: { createdAt: "desc" },
