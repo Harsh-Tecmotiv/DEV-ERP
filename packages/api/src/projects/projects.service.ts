@@ -199,9 +199,17 @@ export class ProjectsService {
   }
 
   async findOne(id: string, currentUser: CurrentUser) {
-    await assertProjectAccess(this.prisma, id, currentUser);
+    const access = await assertProjectAccess(this.prisma, id, currentUser);
 
     const isEmployee = currentUser.role === Role.EMPLOYEE;
+
+    // In a shared project a Sub-Admin sees only their team's tasks, unless they run it
+    const teamIds =
+      currentUser.role === Role.SUB_ADMIN &&
+      access.ownerId !== currentUser.id &&
+      access.createdById !== currentUser.id
+        ? [...(await getSubAdminTeamIds(this.prisma, currentUser.id))]
+        : null;
 
     const project = await this.prisma.project.findUnique({
       where: { id },
@@ -222,7 +230,14 @@ export class ProjectsService {
                   { subtasks: { some: { assigneeId: currentUser.id } } },
                 ],
               }
-            : undefined,
+            : teamIds
+              ? {
+                  OR: [
+                    { assigneeId: { in: teamIds } },
+                    { subtasks: { some: { assigneeId: { in: teamIds } } } },
+                  ],
+                }
+              : undefined,
           select: {
             id: true,
             taskIdentifier: true,
