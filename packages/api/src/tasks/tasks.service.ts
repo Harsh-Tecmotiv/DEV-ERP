@@ -508,6 +508,9 @@ export class TasksService {
 
     // Employee can only update certain fields (status) on their own tasks
     if (currentUser.role === Role.EMPLOYEE) {
+      if (task.assigneeId !== currentUser.id) {
+        throw new ForbiddenException("You can only update your own tasks");
+      }
       const allowedFields = ["status"];
       const providedFields = Object.keys(data);
       const disallowed = providedFields.filter((f) => !allowedFields.includes(f));
@@ -718,25 +721,25 @@ export class TasksService {
     // Only Admin or the task creator can delete
     if (
       currentUser.role !== Role.ADMIN &&
-      task.createdById !== currentUser.id
+      (task.createdById !== currentUser.id ||
+        (currentUser.role === Role.EMPLOYEE && task.assigneeId !== currentUser.id))
     ) {
       throw new ForbiddenException("You cannot delete this task");
     }
 
-    if (typeof this.prisma.subtask?.count === "function") {
-      const subtasksCount = await this.prisma.subtask.count({ where: { taskId: id } });
-      if (subtasksCount > 0) {
-        throw new BadRequestException(
-          "Cannot delete a task that has subtasks. Complete or remove subtasks first.",
-        );
-      }
+    const subtasksCount = await this.prisma.subtask.count({ where: { taskId: id } });
+    if (subtasksCount > 0) {
+      throw new BadRequestException(
+        "Cannot delete a task that has subtasks. Complete or remove subtasks first.",
+      );
     }
 
     // TaskBlocker does not have onDelete: Cascade in schema; clean up blockers first.
-    if (this.prisma.taskBlocker?.deleteMany) {
-      await this.prisma.taskBlocker.deleteMany({ where: { taskId: id } });
-    }
-    return this.prisma.task.delete({ where: { id } });
+    const [, deleted] = await this.prisma.$transaction([
+      this.prisma.taskBlocker.deleteMany({ where: { taskId: id } }),
+      this.prisma.task.delete({ where: { id } }),
+    ]);
+    return deleted;
   }
 
   async getActivities(taskId: string, currentUser: CurrentUser) {

@@ -385,4 +385,22 @@ describe("TasksService", () => {
       );
     });
   });
+
+  describe("employee ownership", () => {
+    const reassigned = { ...task, assigneeId: "emp-2", createdById: "emp-1" };
+
+    it("cannot change a task assigned to someone else", async () => {
+      prisma.task.findUnique.mockResolvedValue(reassigned);
+      await expect(
+        service.update("task-1", { status: "COMPLETED" as any }, employee),
+      ).rejects.toThrow("your own tasks");
+      expect(prisma.task.update).not.toHaveBeenCalled();
+    });
+
+    it("cannot delete a task they created but no longer hold", async () => {
+      prisma.task.findUnique.mockResolvedValue(reassigned);
+      await expect(service.remove("task-1", employee)).rejects.toThrow("cannot delete");
+      expect(prisma.task.delete).not.toHaveBeenCalled();
+    });
+  });
 });
