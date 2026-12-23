@@ -148,8 +148,6 @@ export class AuthService {
         .catch((err) => {
           this.logger.warn(`Failed to send password reset email to ${recipientEmail}: ${err?.message ?? err}`);
         });
-    } else if (process.env.NODE_ENV !== "production") {
-      this.logger.log(`Password reset token for ${recipientEmail}: ${token}`);
     }
   }
 
@@ -261,8 +259,6 @@ export class AuthService {
         .catch((err) => {
           this.logger.warn(`Failed to send invite email to ${data.email}: ${err?.message ?? err}`);
         });
-    } else if (process.env.NODE_ENV !== "production") {
-      this.logger.log(`Temporary password for ${data.email}: ${defaultPassword}`);
     }
 
     return {

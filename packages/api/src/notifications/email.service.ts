@@ -41,7 +41,7 @@ export class EmailService {
       this.logger.log("SMTP email transport configured");
     } else if (!process.env.RESEND_API_KEY && !process.env.BREVO_API_KEY) {
       // Development fallback: log emails to console
-      this.logger.warn("No email transport configured — emails will be logged to console");
+      this.logger.warn("No email transport configured — emails are logged in development and fail in production");
     }
   }
 
@@ -103,7 +103,11 @@ export class EmailService {
       return;
     }
 
-    // Development fallback: log to console
+    // Bodies carry passwords and reset links: never log them in production
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("No email transport configured");
+    }
+
     this.logger.log(`\n--- EMAIL NOTIFICATION ---\nTo: ${to}\nSubject: ${subject}\n${text}\n---`);
   }
 }
