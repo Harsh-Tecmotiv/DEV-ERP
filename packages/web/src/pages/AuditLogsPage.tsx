@@ -29,8 +29,9 @@ export default function AuditLogsPage() {
       const result = await auditApi.list({
         entityType: entityType || undefined,
         action: action || undefined,
-        startDate: startDate || undefined,
-        endDate: endDate || undefined,
+        // The log shows local times, so the chosen days are local days too
+        startDate: startDate ? new Date(`${startDate}T00:00:00`).toISOString() : undefined,
+        endDate: endDate ? new Date(`${endDate}T23:59:59.999`).toISOString() : undefined,
         page,
         limit: PAGE_SIZE,
       });
