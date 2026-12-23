@@ -1,3 +1,4 @@
+import { randomInt } from "crypto";
 import {
   Injectable,
   NotFoundException,
@@ -383,7 +384,7 @@ export class UsersService {
   }
 
   private generateEmployeeId(): string {
-    return `EMP-${Math.floor(1000 + Math.random() * 9000)}`;
+    return `EMP-${randomInt(100000, 1000000)}`;
   }
 }
 
