@@ -293,7 +293,8 @@ export class TasksService {
   private async nextTaskIdentifier(): Promise<string> {
     const latest = await this.prisma.task.findFirst?.({
       where: { taskIdentifier: { startsWith: "TASK-" } },
-      orderBy: { taskIdentifier: "desc" },
+      // Newest row, not highest string: "9999" sorts above "10000"
+      orderBy: { createdAt: "desc" },
       select: { taskIdentifier: true },
     });
     const match = /^TASK-(\d+)$/.exec(latest?.taskIdentifier ?? "");

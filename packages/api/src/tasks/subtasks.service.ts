@@ -61,7 +61,8 @@ export class SubtasksService {
   private async nextSubtaskIdentifier(): Promise<string> {
     const latest = await this.prisma.subtask.findFirst({
       where: { subtaskIdentifier: { startsWith: "SUB-" } },
-      orderBy: { subtaskIdentifier: "desc" },
+      // Newest row, not highest string: "9999" sorts above "10000"
+      orderBy: { createdAt: "desc" },
       select: { subtaskIdentifier: true },
     });
     const match = /^SUB-(\d+)$/.exec(latest?.subtaskIdentifier ?? "");

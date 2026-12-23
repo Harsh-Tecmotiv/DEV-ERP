@@ -74,7 +74,8 @@ export class ProjectsService {
   private async nextProjectIdentifier(): Promise<string> {
     const latest = await this.prisma.project.findFirst({
       where: { projectIdentifier: { startsWith: "PRJ-" } },
-      orderBy: { projectIdentifier: "desc" },
+      // Newest row, not highest string: "9999" sorts above "10000"
+      orderBy: { createdAt: "desc" },
       select: { projectIdentifier: true },
     });
     const match = /^PRJ-(\d+)$/.exec(latest?.projectIdentifier ?? "");
