@@ -1,3 +1,4 @@
+import { CompleteOverrideModal, needsSubtaskOverride } from "@/components/tasks/CompleteOverrideModal";
 import { formatDate } from "@/lib/calendar";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -57,6 +58,7 @@ export default function TasksPage() {
   const [status, setStatus] = useState("");
   const [priority, setPriority] = useState("");
   const [view, setView] = useState<"board" | "table">("board");
+  const [override, setOverride] = useState<{ taskId: string; message: string } | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -269,7 +271,11 @@ export default function TasksPage() {
       }
       await load();
     } catch (err: any) {
-      setError(err?.message || "Could not move the task");
+      if (user?.role !== "EMPLOYEE" && needsSubtaskOverride(err)) {
+        setOverride({ taskId, message: err.message });
+      } else {
+        setError(err?.message || "Could not move the task");
+      }
     } finally {
       setMovingId(null);
     }
@@ -806,6 +812,22 @@ export default function TasksPage() {
           </div>
         </div>
       ) : null}
+      <CompleteOverrideModal
+        message={override?.message ?? null}
+        onClose={() => setOverride(null)}
+        onConfirm={async (reason) => {
+          try {
+            await tasksApi.updateStatus(override!.taskId, "COMPLETED", {
+              overrideIncompleteSubtasks: true,
+              incompleteSubtasksOverrideReason: reason,
+            });
+            await load();
+          } catch (err: any) {
+            setError(err?.message || "Could not move the task");
+          }
+          setOverride(null);
+        }}
+      />
       <WorkloadWarningModal
         open={warningOpen}
         assessment={assessment}

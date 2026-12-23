@@ -10,6 +10,7 @@ import {
   workloadApi,
 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { CompleteOverrideModal, needsSubtaskOverride } from "@/components/tasks/CompleteOverrideModal";
 import { WorkloadWarningModal } from "@/components/tasks/WorkloadWarningModal";
 import {
   Card,
@@ -65,6 +66,7 @@ export default function TaskDetailsPage() {
   // Interactive status, blocker, and comment state
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [overrideMessage, setOverrideMessage] = useState<string | null>(null);
   const [blockOpen, setBlockOpen] = useState(false);
   const [blockReason, setBlockReason] = useState("");
   const [blockedByPerson, setBlockedByPerson] = useState("");
@@ -244,7 +246,8 @@ export default function TaskDetailsPage() {
       }
       await reload();
     } catch (err: any) {
-      setActionError(err?.message || "Failed to update task status");
+      if (isManager && needsSubtaskOverride(err)) setOverrideMessage(err.message);
+      else setActionError(err?.message || "Failed to update task status");
     } finally {
       setUpdatingStatus(false);
     }
@@ -943,6 +946,23 @@ export default function TaskDetailsPage() {
           </div>
         </div>
       ) : null}
+
+      <CompleteOverrideModal
+        message={overrideMessage}
+        onClose={() => setOverrideMessage(null)}
+        onConfirm={async (reason) => {
+          try {
+            await tasksApi.updateStatus(task.id, "COMPLETED", {
+              overrideIncompleteSubtasks: true,
+              incompleteSubtasksOverrideReason: reason,
+            });
+            await reload();
+          } catch (err: any) {
+            setActionError(err?.message || "Failed to update task status");
+          }
+          setOverrideMessage(null);
+        }}
+      />
 
       <WorkloadWarningModal
         open={subWarningOpen}
