@@ -40,12 +40,10 @@ export default function UserManagementPage() {
   const loadUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await usersApi.list({
+      const res = await usersApi.listAll({
         role: roleFilter || undefined,
         isActive: statusFilter ? statusFilter === "active" : undefined,
         search: search || undefined,
-        page: 1,
-        limit: 100,
       });
       setItems(res.users || []);
     } catch (e: any) {
@@ -64,7 +62,7 @@ export default function UserManagementPage() {
   useEffect(() => {
     Promise.all(
       (["ADMIN", "SUB_ADMIN"] as const).map((role) =>
-        usersApi.list({ role, isActive: true, limit: 100 }),
+        usersApi.listAll({ role, isActive: true }),
       ),
     )
       .then((pages) => setAllManagers(pages.flatMap((p) => p.users || [])))

@@ -132,7 +132,25 @@ export const authApi = {
     ),
 };
 
+/** Reads every page of a list, so long lists and dropdowns are never cut short. */
+export async function allPages<K extends string, T>(
+  key: K,
+  fetchPage: (page: number) => Promise<Record<K, T[]> & { total: number }>,
+) {
+  const first = await fetchPage(1);
+  const items = [...(first[key] || [])];
+  for (let page = 2; items.length < first.total; page++) {
+    const next = (await fetchPage(page))[key] || [];
+    if (next.length === 0) break;
+    items.push(...next);
+  }
+  return { ...first, [key]: items } as typeof first;
+}
+
 export const usersApi = {
+  listAll: (params?: { role?: string; isActive?: boolean; search?: string }): Promise<{ users: CurrentUser[]; total: number }> =>
+    allPages("users", (page) => usersApi.list({ ...params, page, limit: 100 })),
+
   list: (params?: {
     role?: string;
     isActive?: boolean;
@@ -171,6 +189,15 @@ export const usersApi = {
 };
 
 export const tasksApi = {
+  listAll: (params?: {
+    status?: string;
+    priority?: string;
+    assigneeId?: string;
+    createdById?: string;
+    assigneeIds?: string[];
+  }): Promise<{ tasks: any[]; total: number }> =>
+    allPages("tasks", (page) => tasksApi.list({ ...params, page, limit: 100 })),
+
   list: (params?: {
     status?: string;
     priority?: string;
@@ -843,6 +870,13 @@ export interface ProjectItem {
 }
 
 export const projectsApi = {
+  listAll: (params?: {
+    status?: string;
+    priority?: string;
+    search?: string;
+  }): Promise<{ projects: ProjectItem[]; total: number }> =>
+    allPages("projects", (page) => projectsApi.list({ ...params, page, limit: 100 })),
+
   list: (params?: { status?: string; priority?: string; search?: string; page?: number; limit?: number }) => {
     const qs = new URLSearchParams();
     if (params?.status) qs.set("status", params.status);

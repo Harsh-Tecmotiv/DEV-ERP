@@ -94,8 +94,7 @@ export default function TaskDetailsPage() {
 
   useEffect(() => {
     if (!isManager || !subtaskModalOpen) return;
-    usersApi
-      .list({ isActive: true, limit: 100 })
+    usersApi.listAll({ isActive: true })
       .then((res) => setTeamUsers(res.users || []))
       .catch(() => setTeamUsers([]));
   }, [isManager, subtaskModalOpen]);

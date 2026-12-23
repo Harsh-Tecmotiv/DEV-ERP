@@ -23,13 +23,11 @@ export function CalendarFilters({
 
   useEffect(() => {
     if (role === "EMPLOYEE") return;
-    usersApi
-      .list({ role: "EMPLOYEE", limit: 100 })
+    usersApi.listAll({ role: "EMPLOYEE" })
       .then((res) => setEmployees(res.users))
       .catch(() => setEmployees([]));
     if (role === "ADMIN") {
-      usersApi
-        .list({ role: "SUB_ADMIN", limit: 100 })
+      usersApi.listAll({ role: "SUB_ADMIN" })
         .then((res) => setSubAdmins(res.users))
         .catch(() => setSubAdmins([]));
     }

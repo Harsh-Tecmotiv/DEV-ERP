@@ -86,8 +86,7 @@ export default function ProjectDetailsPage() {
 
   useEffect(() => {
     if (!canManage) return;
-    usersApi
-      .list({ limit: 100, isActive: true })
+    usersApi.listAll({ isActive: true })
       .then((res) => setTeamUsers(res.users))
       .catch(() => setTeamUsers([]));
   }, [canManage]);

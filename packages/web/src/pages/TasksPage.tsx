@@ -35,7 +35,6 @@ import {
 } from "lucide-react";
 
 const PAGE_SIZE = 20;
-const BOARD_LIMIT = 100;
 
 function statusBadge(status: string) {
   switch (status) {
@@ -97,12 +96,15 @@ export default function TasksPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await tasksApi.list({
-        page: view === "board" ? 1 : page,
-        limit: view === "board" ? BOARD_LIMIT : PAGE_SIZE,
+      const filters = {
         status: status || undefined,
         priority: priority || undefined,
-      });
+      };
+      // The board has no paging, so it needs every task
+      const res =
+        view === "board"
+          ? await tasksApi.listAll(filters)
+          : await tasksApi.list({ ...filters, page, limit: PAGE_SIZE });
       setTasks(res.tasks);
       setTotal(res.total);
     } catch (err: any) {
@@ -149,8 +151,8 @@ export default function TasksPage() {
     setCreateOpen(true);
     try {
       const [usersRes, projRes] = await Promise.all([
-        usersApi.list({ isActive: true, limit: 100 }),
-        projectsApi.list({ limit: 100 }),
+        usersApi.listAll({ isActive: true }),
+        projectsApi.listAll(),
       ]);
       setAssignees(usersRes.users || []);
       if (!taskAssigneeId && usersRes.users?.length > 0) {

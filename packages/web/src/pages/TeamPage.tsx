@@ -22,10 +22,9 @@ export default function TeamPage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await usersApi.list({
+      const result = await usersApi.listAll({
         role: role || undefined,
         search: search || undefined,
-        limit: 100,
       });
       setUsers(result.users);
     } catch (err: any) {

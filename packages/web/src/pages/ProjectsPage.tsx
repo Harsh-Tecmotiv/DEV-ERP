@@ -55,10 +55,9 @@ export default function ProjectsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await projectsApi.list({
+      const res = await projectsApi.listAll({
         status: statusFilter || undefined,
         search: search.trim() || undefined,
-        limit: 50,
       });
       setProjects(res.projects);
     } catch (err: any) {
@@ -74,8 +73,7 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     if (!canManage || !modalOpen) return;
-    usersApi
-      .list({ limit: 100, isActive: true })
+    usersApi.listAll({ isActive: true })
       .then((res) => setTeamUsers(res.users))
       .catch(() => setTeamUsers([]));
   }, [canManage, modalOpen]);
