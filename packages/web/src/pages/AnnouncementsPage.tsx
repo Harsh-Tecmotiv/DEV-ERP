@@ -277,7 +277,7 @@ export default function AnnouncementsPage() {
           <p className="text-sm text-muted">No announcements yet.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid items-start gap-3 xl:grid-cols-2">
           {announcements.map((announcement) => (
             <Card key={announcement.id}>
               <CardContent className="space-y-2 p-4">

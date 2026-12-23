@@ -112,7 +112,7 @@ export default function WorkloadPage() {
       </div>
 
       {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {[1, 2, 3].map((i) => (
             <div key={i} className="h-36 animate-pulse rounded-2xl bg-surface p-4" />
           ))}
@@ -127,7 +127,7 @@ export default function WorkloadPage() {
           No employees match this filter.
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {employees.map((emp) => (
             <div
               key={emp.employeeId}

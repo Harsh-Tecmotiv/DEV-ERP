@@ -176,7 +176,7 @@ export default function ProjectsPage() {
       </div>
 
       {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {[1, 2, 3].map((n) => (
             <div key={n} className="h-44 animate-pulse rounded-2xl bg-surface p-4" />
           ))}
@@ -196,7 +196,7 @@ export default function ProjectsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {projects.map((project) => {
             const progress = project.stats?.progress ?? 0;
             const activeTasks = project.stats?.activeTasks ?? 0;

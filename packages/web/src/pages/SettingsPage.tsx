@@ -155,8 +155,8 @@ export default function SettingsPage() {
   const initial = (profile?.email ?? user?.email ?? "?").charAt(0).toUpperCase();
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="grid items-start gap-6 xl:grid-cols-2">
+      <div className="xl:col-span-2">
         <h1 className="text-2xl font-bold text-ink">Settings</h1>
         <p className="text-muted">Manage your account and preferences.</p>
       </div>
@@ -411,7 +411,7 @@ export default function SettingsPage() {
       </Card>
 
       {isAdmin ? (
-        <Card>
+        <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle>Admin Settings</CardTitle>
             <p className="text-xs text-muted">

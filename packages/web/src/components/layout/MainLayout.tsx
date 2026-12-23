@@ -61,7 +61,7 @@ export default function MainLayout() {
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="md:pl-64">
         <TopNav onMenuClick={() => setSidebarOpen(true)} />
-        <main className="mx-auto max-w-[1200px] px-3 py-4 pb-24 sm:px-6 sm:py-6 md:pb-8 lg:px-8 lg:py-8">
+        <main className="w-full px-3 py-4 pb-24 sm:px-6 sm:py-6 md:pb-8 lg:px-8 lg:py-8 2xl:px-10">
           {/* Keeps the menus on screen while a page's code is loading */}
           <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
             <Outlet />
