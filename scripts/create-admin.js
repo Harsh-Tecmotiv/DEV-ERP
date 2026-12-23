@@ -48,7 +48,7 @@ async function main() {
 
     console.log(`Created Admin: ${user.email}`);
     console.log(`Temporary password: ${password}`);
-    console.log("Sign in, then change this password in Settings.");
+    console.log(chosen ? "You can now sign in." : "You will be asked to replace it at first sign-in.");
   } finally {
     await prisma.$disconnect();
   }
