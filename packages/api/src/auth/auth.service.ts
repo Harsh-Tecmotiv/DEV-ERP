@@ -5,6 +5,7 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException,
   Logger,
   Optional,
 } from "@nestjs/common";
@@ -79,11 +80,15 @@ export class AuthService {
       throw new UnauthorizedException("Current password is incorrect");
     }
 
+    if (newPassword === currentPassword) {
+      throw new BadRequestException("Choose a password different from the current one");
+    }
+
     const passwordHash = await argon2.hash(newPassword);
 
     await this.prisma.user.update({
       where: { id: userId },
-      data: { passwordHash },
+      data: { passwordHash, mustChangePassword: false },
     });
 
     // Revoke all sessions so user must re-login with new password
@@ -171,7 +176,7 @@ export class AuthService {
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: user.id },
-        data: { passwordHash },
+        data: { passwordHash, mustChangePassword: false },
       }),
       this.prisma.passwordResetToken.update({
         where: { id: resetToken.id },
@@ -225,6 +230,7 @@ export class AuthService {
           passwordHash,
           role: data.role,
           isActive: true,
+          mustChangePassword: true,
           invitedById,
         },
       });

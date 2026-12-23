@@ -83,6 +83,7 @@ export interface CurrentUser {
   email: string;
   role: Role;
   isActive: boolean;
+  mustChangePassword?: boolean;
 }
 
 export const authApi = {

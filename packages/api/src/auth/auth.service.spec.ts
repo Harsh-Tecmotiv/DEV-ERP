@@ -96,7 +96,7 @@ describe("AuthService", () => {
 
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: "user-1" },
-        data: { passwordHash: "new-hash" },
+        data: { passwordHash: "new-hash", mustChangePassword: false },
       });
       expect(prisma.session.deleteMany).toHaveBeenCalledWith({
         where: { userId: "user-1" },

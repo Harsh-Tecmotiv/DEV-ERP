@@ -89,6 +89,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setError(null);
       try {
         await authApi.changePassword(currentPassword, newPassword);
+        // The server ends every session, so go back to the login page now
+        setUser(null);
       } catch (err) {
         if (err instanceof ApiError) {
           setError(err.message);

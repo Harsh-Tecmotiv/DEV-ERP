@@ -21,6 +21,7 @@ import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { Response } from "express";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { Auth } from "../common/decorators/auth.decorator";
+import { AllowPasswordChange } from "../common/decorators/allow-password-change.decorator";
 
 @Controller("auth")
 export class AuthController {
@@ -53,12 +54,14 @@ export class AuthController {
           id: user.id,
           email: user.email,
           role: user.role,
+          mustChangePassword: user.mustChangePassword,
         },
       },
     };
   }
 
   @Post("logout")
+  @AllowPasswordChange()
   @HttpCode(HttpStatus.OK)
   @UseGuards(AuthGuard)
   async logout(
@@ -74,12 +77,14 @@ export class AuthController {
   }
 
   @Get("me")
+  @AllowPasswordChange()
   @UseGuards(AuthGuard)
   async me(@CurrentUser() user: any) {
     return { success: true, data: { user } };
   }
 
   @Post("change-password")
+  @AllowPasswordChange()
   @HttpCode(HttpStatus.OK)
   @UseGuards(AuthGuard)
   async changePassword(

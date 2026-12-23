@@ -68,6 +68,7 @@ model User {
   role              Role      @default(EMPLOYEE)
   isActive          Boolean   @default(true)
   emailVerified     Boolean   @default(false)
+  mustChangePassword Boolean  @default(false) // temporary password still in use
   avatarUrl         String?
   notificationPreferences Json? // { email, inApp, push }
   invitedById       String?   @db.Uuid

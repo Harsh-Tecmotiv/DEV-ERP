@@ -28,9 +28,9 @@ async function main() {
 
     const email = (
       process.argv[2] || process.env.ADMIN_EMAIL || "admin@erp.local").trim().toLowerCase();
+    const chosen = process.argv[3] || process.env.ADMIN_PASSWORD;
     const password =
-      process.argv[3] ||
-      process.env.ADMIN_PASSWORD ||
+      chosen ||
       crypto.randomBytes(9).toString("base64url");
 
     const passwordHash = await argon2.hash(password);
@@ -41,6 +41,8 @@ async function main() {
         role: "ADMIN",
         isActive: true,
         emailVerified: true,
+        // A printed password is temporary
+        mustChangePassword: !chosen,
       },
     });
 
