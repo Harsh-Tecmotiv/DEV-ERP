@@ -537,6 +537,10 @@ export class TasksService {
 
     this.guardBlockedStatus(data.status, task.status);
 
+    if (data.projectId !== undefined && data.projectId !== task.projectId) {
+      await this.validateProjectForTask(data.projectId, currentUser);
+    }
+
     const assigneeChanged =
       data.assigneeId !== undefined && data.assigneeId !== task.assigneeId;
 

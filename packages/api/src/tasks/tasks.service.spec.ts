@@ -416,4 +416,27 @@ describe("TasksService", () => {
       ).rejects.toThrow("Resolve the blocker");
     });
   });
+
+  it("refuses to move a task into an inaccessible project", async () => {
+    prisma.task.findUnique.mockResolvedValue({ ...task, assigneeId: "sub-1", projectId: "p1" });
+    (prisma as any).project = {
+      findUnique: jest.fn().mockResolvedValue({
+        id: "p2", ownerId: "other", createdById: "other", members: [], status: "ACTIVE",
+      }),
+    };
+    prisma.employeeProfile.findMany.mockResolvedValue([]);
+    await expect(
+      service.update("task-1", { projectId: "p2" }, subAdmin),
+    ).rejects.toThrow("do not have access");
+    delete (prisma as any).project;
+  });
+
+  it("lets a Sub-Admin open a task where their team holds a subtask", async () => {
+    prisma.task.findUnique.mockResolvedValue({ ...task, assigneeId: "x", createdById: "y" });
+    prisma.employeeProfile.findUnique.mockResolvedValue(null);
+    prisma.employeeProfile.findMany.mockResolvedValue([{ userId: "emp-1" }]);
+    (prisma as any).subtask = { findFirst: jest.fn().mockResolvedValue({ id: "s1" }) };
+    await expect(service.findOne("task-1", subAdmin)).resolves.toBeDefined();
+    delete (prisma as any).subtask;
+  });
 });
