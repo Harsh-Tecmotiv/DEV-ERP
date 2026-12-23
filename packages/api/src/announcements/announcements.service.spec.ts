@@ -148,4 +148,12 @@ describe("AnnouncementsService", () => {
       service.update("missing", { title: "Changed" }, admin),
     ).rejects.toThrow(NotFoundException);
   });
+
+  it("shows an employee their own Sub-Admin's team posts", async () => {
+    prisma.employeeProfile.findUnique.mockResolvedValue({ subAdminId: "sub-1" });
+    await service.findAll(employee);
+    expect(JSON.stringify(prisma.announcement.findMany.mock.calls[0][0])).toContain(
+      '{"audience":"TEAM","createdById":"sub-1"}',
+    );
+  });
 });

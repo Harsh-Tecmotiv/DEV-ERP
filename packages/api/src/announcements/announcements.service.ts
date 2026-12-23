@@ -100,6 +100,16 @@ export class AnnouncementsService {
     return announcement;
   }
 
+  private async teamCondition(employeeId: string) {
+    const profile = await this.prisma.employeeProfile.findUnique({
+      where: { userId: employeeId },
+      select: { subAdminId: true },
+    });
+    return profile?.subAdminId
+      ? [{ audience: "TEAM", createdById: profile.subAdminId }]
+      : [];
+  }
+
   async findAll(currentUser: CurrentUser) {
     const now = new Date();
 
@@ -112,7 +122,11 @@ export class AnnouncementsService {
               { audience: "SUB_ADMINS" },
               { audience: "TEAM", createdById: currentUser.id },
             ]
-          : [{ audience: "ALL" }, { audience: "EMPLOYEES" }];
+          : [
+              { audience: "ALL" },
+              { audience: "EMPLOYEES" },
+              ...(await this.teamCondition(currentUser.id)),
+            ];
 
     const and: any[] = [
       { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
