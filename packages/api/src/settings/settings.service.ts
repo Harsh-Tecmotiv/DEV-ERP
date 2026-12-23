@@ -59,16 +59,6 @@ export const SETTING_DEFINITIONS: Record<string, SettingDefinition> = {
     defaultValue: 8,
     schema: z.number().positive().max(24),
   },
-  "reporting.requireDailyReport": {
-    category: "Reporting",
-    defaultValue: true,
-    schema: z.boolean(),
-  },
-  "reporting.reviewSlaHours": {
-    category: "Reporting",
-    defaultValue: 48,
-    schema: z.number().int().positive(),
-  },
   "system.itemsPerPage": {
     category: "System",
     defaultValue: 20,

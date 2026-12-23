@@ -24,7 +24,6 @@ const PAGE_SIZE = 20;
 const CATEGORIES = [
   { value: "", label: "All categories" },
   { value: "TASK", label: "Tasks" },
-  { value: "REPORT", label: "Reports" },
   { value: "BLOCKER", label: "Blockers" },
   { value: "ANNOUNCEMENT", label: "Announcements" },
   { value: "ACCOUNT", label: "Account" },

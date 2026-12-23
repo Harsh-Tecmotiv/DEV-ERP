@@ -70,7 +70,7 @@ export default function AuditLogsPage() {
             }}
           >
             <option value="">All entities</option>
-            {["User", "Task", "DailyReport", "Calendar", "Announcement", "SystemSetting", "Auth", "Notification"].map((entity) => (
+            {["User", "Task", "Calendar", "Announcement", "SystemSetting", "Auth", "Notification"].map((entity) => (
               <option key={entity} value={entity}>
                 {entity}
               </option>

@@ -52,7 +52,7 @@ export default function LoginPage() {
             The work of the team, in one place.
           </h1>
           <p className="text-sm leading-relaxed text-white/55">
-            Tasks, daily reports, calendars and analytics for every role in the
+            Tasks, projects, calendars and analytics for every role in the
             organization.
           </p>
         </div>

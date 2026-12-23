@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { CalendarDays, CheckSquare, FileText, LogOut, Menu, Moon, Sun } from "lucide-react";
+import { CalendarDays, CheckSquare, LogOut, Menu, Moon, Sun } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { NotificationsBell } from "@/components/notifications/NotificationsBell";
@@ -16,7 +16,6 @@ export function TopNav({ onMenuClick }: TopNavProps) {
   const quickLinks = [
     { to: "/tasks", label: "Tasks", icon: CheckSquare },
     { to: "/calendar", label: "Calendar", icon: CalendarDays },
-    { to: "/daily-report", label: "Daily Report", icon: FileText },
   ];
 
   return (

@@ -13,7 +13,7 @@ describe("@erp/shared", () => {
   it("grants all permissions to ADMIN and restricts EMPLOYEE", () => {
     expect(ROLE_PERMISSIONS[Role.ADMIN]).toEqual(Object.values(Permission));
     expect(ROLE_PERMISSIONS[Role.EMPLOYEE]).not.toContain(Permission.USER_CREATE);
-    expect(ROLE_PERMISSIONS[Role.SUB_ADMIN]).toContain(Permission.REVIEW_REPORT);
+    expect(ROLE_PERMISSIONS[Role.SUB_ADMIN]).toContain(Permission.REPORTS_TEAM);
   });
 
   it("validates loginSchema", () => {

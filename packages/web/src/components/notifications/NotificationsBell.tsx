@@ -10,7 +10,6 @@ import { toast } from "@/components/ui/toaster";
 const CATEGORIES = [
   { value: "ALL", label: "All" },
   { value: "TASK", label: "Tasks" },
-  { value: "REPORT", label: "Reports" },
   { value: "BLOCKER", label: "Blockers" },
   { value: "ANNOUNCEMENT", label: "Announcements" },
 ];

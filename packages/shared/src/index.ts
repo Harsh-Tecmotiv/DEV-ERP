@@ -32,14 +32,6 @@ export const TaskPriority = {
 
 export type TaskPriority = (typeof TaskPriority)[keyof typeof TaskPriority];
 
-export const DailyReportStatus = {
-  DRAFT: "DRAFT",
-  SUBMITTED: "SUBMITTED",
-  REVIEWED: "REVIEWED",
-} as const;
-
-export type DailyReportStatus = (typeof DailyReportStatus)[keyof typeof DailyReportStatus];
-
 export const EventVisibility = {
   PERSONAL: "PERSONAL",
   TEAM: "TEAM",
@@ -62,7 +54,6 @@ export type EventCategory = (typeof EventCategory)[keyof typeof EventCategory];
 export const NotificationCategory = {
   TASK: "TASK",
   PROJECT: "PROJECT",
-  REPORT: "REPORT",
   BLOCKER: "BLOCKER",
   ANNOUNCEMENT: "ANNOUNCEMENT",
   ACCOUNT: "ACCOUNT",
@@ -151,11 +142,6 @@ export const Permission = {
   TASK_UPDATE: "task:update",
   TASK_DELETE: "task:delete",
 
-  // Daily reports
-  REPORT_READ: "report:read",
-  REPORT_CREATE: "report:create",
-  REVIEW_REPORT: "review:report",
-
   // Dashboards / reports
   DASHBOARD_READ: "dashboard:read",
   REPORTS_ALL: "reports:all",
@@ -172,8 +158,6 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     Permission.TASK_CREATE,
     Permission.TASK_READ,
     Permission.TASK_UPDATE,
-    Permission.REPORT_READ,
-    Permission.REVIEW_REPORT,
     Permission.DASHBOARD_READ,
     Permission.REPORTS_TEAM,
   ],
@@ -181,7 +165,6 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     Permission.USER_READ, // own profile only
     Permission.TASK_READ, // own tasks only
     Permission.TASK_UPDATE, // own permitted fields only
-    Permission.REPORT_CREATE,
     Permission.DASHBOARD_READ,
   ],
 };
@@ -314,15 +297,6 @@ export const updateSubtaskSchema = z.object({
   workloadOverrideReason: z.string().max(500).optional(),
 });
 
-export const dailyReportSchema = z.object({
-  reportDate: z.string().datetime().optional(),
-  content: z.string().min(1, "Report content is required"),
-  hoursWorked: z
-    .number()
-    .min(0, "Hours worked must be positive")
-    .max(24, "Hours worked cannot exceed 24"),
-});
-
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
@@ -331,7 +305,6 @@ export type InviteUserInput = z.infer<typeof inviteUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
-export type DailyReportInput = z.infer<typeof dailyReportSchema>;
 
 /* ------------------------------------------------------------------ */
 /* API error contract                                                 */

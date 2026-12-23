@@ -146,7 +146,7 @@ function stripRestrictedTaskFields<T extends Record<string, any>>(
   return sanitized as T;
 }
 
-/** Task dates are day-level: store them as local midnight, like daily reports. */
+/** Task dates are day-level: store them as local midnight. */
 function toLocalMidnight(value?: string | null): Date | null {
   if (!value) return null;
   const date = new Date(value);

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import {
   CheckSquare,
-  FileText,
+  CalendarDays,
   FolderKanban,
   LayoutDashboard,
   Menu,
@@ -34,7 +34,7 @@ function getMobileNav(role?: string) {
     { to: "/dashboard", label: "Home", icon: LayoutDashboard },
     { to: "/projects", label: "Projects", icon: FolderKanban },
     { to: "/tasks", label: "Tasks", icon: CheckSquare },
-    { to: "/daily-report", label: "Report", icon: FileText },
+    { to: "/calendar", label: "Calendar", icon: CalendarDays },
   ];
 }
 

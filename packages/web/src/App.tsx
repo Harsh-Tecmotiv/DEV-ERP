@@ -8,9 +8,6 @@ import DashboardPage from "@/pages/DashboardPage";
 import UserManagementPage from "@/pages/UserManagementPage";
 import SettingsPage from "@/pages/SettingsPage";
 import NotFoundPage from "@/pages/NotFoundPage";
-import DailyReportPage from "@/pages/DailyReportPage";
-import DailyReportsManagerPage from "@/pages/DailyReportsManagerPage";
-import ReportsHistoryPage from "@/pages/ReportsHistoryPage";
 import NotificationsPage from "@/pages/NotificationsPage";
 import TasksPage from "@/pages/TasksPage";
 import TaskDetailsPage from "@/pages/TaskDetailsPage";
@@ -81,23 +78,6 @@ function App() {
             element={
               <RoleGuard roles={[Role.ADMIN]}>
                 <AuditLogsPage />
-              </RoleGuard>
-            }
-          />
-          <Route path="daily-report" element={<DailyReportPage />} />
-          <Route
-            path="daily-reports/manager"
-            element={
-              <RoleGuard roles={[Role.ADMIN, Role.SUB_ADMIN]}>
-                <DailyReportsManagerPage />
-              </RoleGuard>
-            }
-          />
-          <Route
-            path="reports/history"
-            element={
-              <RoleGuard roles={[Role.ADMIN, Role.SUB_ADMIN]}>
-                <ReportsHistoryPage />
               </RoleGuard>
             }
           />

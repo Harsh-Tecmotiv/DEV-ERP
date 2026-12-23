@@ -150,26 +150,6 @@ export class NotificationService {
     return created;
   }
 
-  /** Who should hear about an employee's daily report. */
-  async getReportRecipients(employeeId: string): Promise<string[]> {
-    const [profile, admins] = await Promise.all([
-      this.prisma.employeeProfile.findUnique({
-        where: { userId: employeeId },
-      }),
-      this.prisma.user.findMany({
-        where: { role: Role.ADMIN, isActive: true },
-        select: { id: true },
-      }),
-    ]);
-
-    const ids = new Set<string>();
-    if (profile?.reportingManagerId) ids.add(profile.reportingManagerId);
-    if (profile?.subAdminId) ids.add(profile.subAdminId);
-    for (const admin of admins) ids.add(admin.id);
-    ids.delete(employeeId);
-    return [...ids];
-  }
-
   /** The direct managers of an employee (Sub-Admin and/or reporting manager). */
   async getManagerIdsForEmployee(employeeId: string): Promise<string[]> {
     const profile = await this.prisma.employeeProfile.findUnique({

@@ -76,7 +76,7 @@ export class UsersService {
         include: {
           employeeProfile: true,
           invitedBy: { select: { id: true, email: true, role: true } },
-          _count: { select: { assignedTasks: true, dailyReports: true } },
+          _count: { select: { assignedTasks: true } },
         },
         orderBy: { createdAt: "desc" },
         skip: ((filters.page ?? 1) - 1) * (filters.limit ?? 20),

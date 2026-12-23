@@ -157,21 +157,6 @@ describe("NotificationService", () => {
       expect(emailService.sendNotification).toHaveBeenCalled();
     });
 
-    it("should resolve report recipients uniquely and exclude the employee", async () => {
-      prisma.employeeProfile.findUnique.mockResolvedValue({
-        userId: "emp-1",
-        reportingManagerId: "sub-1",
-        subAdminId: "sub-1",
-      });
-      prisma.user.findMany.mockResolvedValue([{ id: "admin-1" }]);
-
-      const ids = await service.getReportRecipients("emp-1");
-
-      expect(ids).toEqual(expect.arrayContaining(["sub-1", "admin-1"]));
-      expect(ids.filter((id) => id === "sub-1")).toHaveLength(1);
-      expect(ids).not.toContain("emp-1");
-    });
-
     it("should mark all notifications read and publish the new unread count", async () => {
       prisma.notification.updateMany.mockResolvedValue({ count: 2 });
       prisma.notification.count.mockResolvedValue(0);

@@ -18,7 +18,6 @@ const ENTITY_NAMES: Record<string, string> = {
   tasks: "Task",
   subtasks: "Subtask",
   workload: "Workload",
-  "daily-reports": "DailyReport",
   notifications: "Notification",
   calendar: "Calendar",
   reports: "Report",
