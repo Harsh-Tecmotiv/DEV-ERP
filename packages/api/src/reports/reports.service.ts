@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { DailyReportStatus, Role, TaskStatus } from "@erp/shared";
+import { Role, TaskStatus } from "@erp/shared";
 
 export type ReportScope = "org" | "team" | "me";
 
@@ -29,9 +29,6 @@ export interface ReportEmployeeRow {
   blocked: number;
   overdue: number;
   effortHours: number;
-  reportsSubmitted: number;
-  reportsDraft: number;
-  complianceRate: number;
 }
 
 export interface ReportOverview {
@@ -56,7 +53,6 @@ export interface ReportOverview {
     tasks: number;
     completed: number;
     blocked: number;
-    reportsSubmitted: number;
   }[];
   blockedTasks: {
     id: string;
@@ -75,14 +71,6 @@ export interface ReportOverview {
     priority: string;
   }[];
   completionTrend: { date: string; completed: number; created: number }[];
-  reportTrend: { date: string; submitted: number; draft: number }[];
-  reportingHistory: {
-    id: string;
-    date: string;
-    employee: string | null;
-    status: string;
-    submittedAt: string | null;
-  }[];
   upcomingDeadlines: {
     id: string;
     title: string;
@@ -101,7 +89,6 @@ export interface ReportAnalytics {
     blocked: number;
   }[];
   priorityDistribution: { name: string; value: number }[];
-  reportSubmissionTrends: { date: string; submitted: number; draft: number }[];
   contextNote: string;
 }
 
@@ -163,15 +150,6 @@ export class ReportsService {
       { createdAt: { gte: start, lt: end } },
       { AND: [{ startDate: { lt: end } }, { dueDate: { gte: start } }] },
     ];
-  }
-
-  private workingDays(start: Date, end: Date): number {
-    let count = 0;
-    for (let day = new Date(start); day < end; day = this.addDays(day, 1)) {
-      const weekday = day.getDay();
-      if (weekday !== 0 && weekday !== 6) count++;
-    }
-    return count;
   }
 
   /** Organizational scope shared by reports and exports. */
@@ -237,14 +215,11 @@ export class ReportsService {
     if (filters.priority) where.priority = filters.priority;
     where.OR = this.rangeClause(start, end);
 
-    const reportWhere: any = { reportDate: { gte: start, lt: end } };
-    if (employeeIds) reportWhere.userId = { in: employeeIds };
-
     const today = this.normalizeDate();
     const memberWhere: any = { role: Role.EMPLOYEE, isActive: true };
     if (employeeIds) memberWhere.id = { in: employeeIds };
 
-    const [tasks, reports, members, upcoming, profiles] = await Promise.all([
+    const [tasks, members, upcoming, profiles] = await Promise.all([
       this.prisma.task.findMany({
         where,
         include: {
@@ -256,11 +231,6 @@ export class ReportsService {
           },
         },
         orderBy: { createdAt: "desc" },
-      }),
-      this.prisma.dailyReport.findMany({
-        where: reportWhere,
-        include: { user: { select: { id: true, email: true } } },
-        orderBy: { reportDate: "desc" },
       }),
       this.prisma.user.findMany({
         where: memberWhere,
@@ -306,9 +276,6 @@ export class ReportsService {
         blocked: 0,
         overdue: 0,
         effortHours: 0,
-        reportsSubmitted: 0,
-        reportsDraft: 0,
-        complianceRate: 0,
       });
     }
 
@@ -343,9 +310,6 @@ export class ReportsService {
         blocked: 0,
         overdue: 0,
         effortHours: 0,
-        reportsSubmitted: 0,
-        reportsDraft: 0,
-        complianceRate: 0,
       };
       row.assigned++;
       if (isCompleted) row.completed++;
@@ -369,34 +333,6 @@ export class ReportsService {
       }
     }
 
-    const submittedByDay = new Map<string, number>();
-    const draftByDay = new Map<string, number>();
-    for (const report of reports) {
-      const key = this.dateKey(new Date(report.reportDate));
-      const row = employees.get(report.userId);
-      const isSubmitted =
-        report.status === DailyReportStatus.SUBMITTED ||
-        report.status === DailyReportStatus.REVIEWED;
-      if (isSubmitted) {
-        submittedByDay.set(key, (submittedByDay.get(key) ?? 0) + 1);
-        if (row) row.reportsSubmitted++;
-      } else {
-        draftByDay.set(key, (draftByDay.get(key) ?? 0) + 1);
-        if (row) row.reportsDraft++;
-      }
-    }
-
-    const expectedDays = this.workingDays(start, end);
-    for (const row of employees.values()) {
-      row.complianceRate =
-        expectedDays > 0
-          ? Math.min(
-              100,
-              Math.round((row.reportsSubmitted / expectedDays) * 100),
-            )
-          : 0;
-    }
-
     const trendKeys = new Set<string>([
       ...completedByDay.keys(),
       ...createdByDay.keys(),
@@ -408,16 +344,6 @@ export class ReportsService {
         completed: completedByDay.get(date) ?? 0,
         created: createdByDay.get(date) ?? 0,
       }));
-
-    const reportKeys = new Set<string>([
-      ...submittedByDay.keys(),
-      ...draftByDay.keys(),
-    ]);
-    const reportTrend = [...reportKeys].sort().map((date) => ({
-      date,
-      submitted: submittedByDay.get(date) ?? 0,
-      draft: draftByDay.get(date) ?? 0,
-    }));
 
     // Sub-Admin rollups for the organization scope.
     const subAdmins: ReportOverview["subAdmins"] = [];
@@ -439,9 +365,6 @@ export class ReportsService {
         const teamTasks = tasks.filter((t) =>
           group.userIds.includes(t.assigneeId),
         );
-        const teamReports = reports.filter((r) =>
-          group.userIds.includes(r.userId),
-        );
         subAdmins.push({
           subAdminId,
           email: group.email,
@@ -452,11 +375,6 @@ export class ReportsService {
           ).length,
           blocked: teamTasks.filter((t) => t.status === TaskStatus.BLOCKED)
             .length,
-          reportsSubmitted: teamReports.filter(
-            (r) =>
-              r.status === DailyReportStatus.SUBMITTED ||
-              r.status === DailyReportStatus.REVIEWED,
-          ).length,
         });
       }
     }
@@ -520,14 +438,6 @@ export class ReportsService {
           priority: t.priority,
         })),
       completionTrend,
-      reportTrend,
-      reportingHistory: reports.slice(0, 20).map((r) => ({
-        id: r.id,
-        date: this.dateKey(new Date(r.reportDate)),
-        employee: r.user?.email ?? null,
-        status: r.status,
-        submittedAt: r.submittedAt ? new Date(r.submittedAt).toISOString() : null,
-      })),
       upcomingDeadlines: upcoming.map((t) => ({
         id: t.id,
         title: t.title,
@@ -560,7 +470,6 @@ export class ReportsService {
         name: row.priority,
         value: row.count,
       })),
-      reportSubmissionTrends: overview.reportTrend,
       contextNote:
         "Counts show activity, not productivity. Compare with priority, effort, and blocked time.",
     };

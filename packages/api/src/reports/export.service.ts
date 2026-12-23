@@ -2,7 +2,6 @@ import { ForbiddenException, Injectable } from "@nestjs/common";
 import * as ExcelJS from "exceljs";
 import { PrismaService } from "../prisma/prisma.service";
 import {
-  DailyReportStatus,
   ReportExportType,
   Role,
   TaskStatus,
@@ -60,23 +59,6 @@ const TASK_COLUMNS: ExportColumn[] = [
   { header: "Created At", key: "createdAt", width: 20, numFmt: DATETIME },
 ];
 
-const DAILY_REPORT_COLUMNS: ExportColumn[] = [
-  { header: "Report ID", key: "id", width: 38 },
-  { header: "Employee", key: "employee", width: 28 },
-  { header: "Date", key: "date", width: 14, numFmt: DATE },
-  { header: "Status", key: "status", width: 12 },
-  { header: "Submitted At", key: "submittedAt", width: 20, numFmt: DATETIME },
-  { header: "Tasks Worked On", key: "tasksWorkedOn", width: 30 },
-  { header: "Completed Work", key: "completedWork", width: 30 },
-  { header: "In Progress", key: "workInProgress", width: 30 },
-  { header: "Pending Work", key: "pendingWork", width: 30 },
-  { header: "Blockers", key: "blockers", width: 30 },
-  { header: "Planned Work", key: "plannedWork", width: 30 },
-  { header: "Review Comment", key: "reviewComment", width: 30 },
-  { header: "Reviewed By", key: "reviewedBy", width: 28 },
-  { header: "Reviewed At", key: "reviewedAt", width: 20, numFmt: DATETIME },
-];
-
 const BLOCKED_TASK_COLUMNS: ExportColumn[] = [
   { header: "Task ID", key: "taskIdentifier", width: 14 },
   { header: "Title", key: "title", width: 36 },
@@ -88,34 +70,10 @@ const BLOCKED_TASK_COLUMNS: ExportColumn[] = [
   { header: "Resolved", key: "resolved", width: 10 },
 ];
 
-const TEAM_PROGRESS_COLUMNS: ExportColumn[] = [
-  { header: "Employee", key: "email", width: 28 },
-  { header: "Assigned", key: "assigned", width: 10 },
-  { header: "Completed", key: "completed", width: 10 },
-  { header: "Pending", key: "pending", width: 10 },
-  { header: "Blocked", key: "blocked", width: 10 },
-  { header: "Overdue", key: "overdue", width: 10 },
-  { header: "Effort Hours", key: "effortHours", width: 14 },
-  { header: "Reports Submitted", key: "reportsSubmitted", width: 18 },
-  { header: "Reports Draft", key: "reportsDraft", width: 14 },
-  { header: "Compliance %", key: "complianceRate", width: 14 },
-];
-
-const DATE_SUMMARY_COLUMNS: ExportColumn[] = [
-  { header: "Date", key: "date", width: 14 },
-  { header: "Tasks Created", key: "created", width: 14 },
-  { header: "Tasks Completed", key: "completed", width: 16 },
-  { header: "Reports Submitted", key: "submitted", width: 18 },
-  { header: "Reports Draft", key: "draft", width: 14 },
-];
-
 const SHEET_NAMES: Record<ReportExportType, string> = {
   employees: "Employees",
   tasks: "Tasks",
-  "daily-reports": "Daily Reports",
   "blocked-tasks": "Blocked Tasks",
-  "team-progress": "Team Progress",
-  "date-summaries": "Date Summary",
 };
 
 @Injectable()
@@ -127,9 +85,7 @@ export class ExportService {
 
   /** Employees cannot export organization or team level records. */
   assertCanExport(type: ReportExportType, currentUser: CurrentUser): void {
-    const managerOnly =
-      type === ReportExportType.EMPLOYEES ||
-      type === ReportExportType.TEAM_PROGRESS;
+    const managerOnly = type === ReportExportType.EMPLOYEES;
     if (managerOnly && currentUser.role === Role.EMPLOYEE) {
       throw new ForbiddenException("You cannot export this report");
     }
@@ -234,17 +190,8 @@ export class ExportService {
       case ReportExportType.TASKS:
         rows = await this.writeTasks(workbook, currentUser, filters);
         break;
-      case ReportExportType.DAILY_REPORTS:
-        rows = await this.writeDailyReports(workbook, currentUser, filters);
-        break;
       case ReportExportType.BLOCKED_TASKS:
         rows = await this.writeBlockedTasks(workbook, currentUser, filters);
-        break;
-      case ReportExportType.TEAM_PROGRESS:
-        rows = await this.writeTeamProgress(workbook, currentUser, filters);
-        break;
-      case ReportExportType.DATE_SUMMARIES:
-        rows = await this.writeDateSummaries(workbook, currentUser, filters);
         break;
     }
 
@@ -381,88 +328,6 @@ export class ExportService {
     return count;
   }
 
-  private async writeDailyReports(
-    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
-    currentUser: CurrentUser,
-    filters: ReportFilters,
-  ): Promise<number> {
-    const { employeeIds } = await this.reportsService.resolveScope(
-      currentUser,
-      filters,
-    );
-    const where: any = {};
-    if (employeeIds) where.userId = { in: employeeIds };
-    if (
-      filters.status &&
-      Object.values(DailyReportStatus).includes(
-        filters.status as DailyReportStatus,
-      )
-    ) {
-      where.status = filters.status;
-    }
-
-    const start = filters.startDate
-      ? this.reportsService.normalizeDate(filters.startDate)
-      : undefined;
-    const end = filters.endDate
-      ? this.reportsService.normalizeDate(filters.endDate)
-      : undefined;
-    const endExclusive = end
-      ? new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1)
-      : undefined;
-    if (start || endExclusive) {
-      where.reportDate = {
-        ...(start ? { gte: start } : {}),
-        ...(endExclusive ? { lt: endExclusive } : {}),
-      };
-    }
-
-    const sheet = this.createSheet(
-      workbook,
-      SHEET_NAMES["daily-reports"],
-      DAILY_REPORT_COLUMNS,
-    );
-
-    const count = await this.streamPages(
-      (skip, take) =>
-        this.prisma.dailyReport.findMany({
-          where,
-          include: {
-            user: { select: { email: true } },
-            reviewedBy: { select: { email: true } },
-          },
-          orderBy: { reportDate: "desc" },
-          skip,
-          take,
-        }),
-      (report) => {
-        sheet
-          .addRow({
-            id: report.id,
-            employee: report.user?.email ?? null,
-            date: new Date(report.reportDate),
-            status: report.status,
-            submittedAt: report.submittedAt
-              ? new Date(report.submittedAt)
-              : null,
-            tasksWorkedOn: report.tasksWorkedOn ?? null,
-            completedWork: report.completedWork ?? null,
-            workInProgress: report.workInProgress ?? null,
-            pendingWork: report.pendingWork ?? null,
-            blockers: report.blockers ?? null,
-            plannedWork: report.plannedWork ?? null,
-            reviewComment: report.reviewComment ?? null,
-            reviewedBy: report.reviewedBy?.email ?? null,
-            reviewedAt: report.reviewedAt ? new Date(report.reviewedAt) : null,
-          })
-          .commit();
-      },
-    );
-
-    await sheet.commit();
-    return count;
-  }
-
   private async writeBlockedTasks(
     workbook: ExcelJS.stream.xlsx.WorkbookWriter,
     currentUser: CurrentUser,
@@ -518,107 +383,5 @@ export class ExportService {
 
     await sheet.commit();
     return count;
-  }
-
-  private async writeTeamProgress(
-    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
-    currentUser: CurrentUser,
-    filters: ReportFilters,
-  ): Promise<number> {
-    const overview = await this.reportsService.getOverview(
-      currentUser,
-      currentUser.role === Role.ADMIN ? "org" : "team",
-      filters,
-    );
-
-    const sheet = this.createSheet(
-      workbook,
-      SHEET_NAMES["team-progress"],
-      TEAM_PROGRESS_COLUMNS,
-    );
-    for (const row of overview.employees) {
-      sheet
-        .addRow({
-          email: row.email,
-          assigned: row.assigned,
-          completed: row.completed,
-          pending: row.pending,
-          blocked: row.blocked,
-          overdue: row.overdue,
-          effortHours: row.effortHours,
-          reportsSubmitted: row.reportsSubmitted,
-          reportsDraft: row.reportsDraft,
-          complianceRate: row.complianceRate,
-        })
-        .commit();
-    }
-
-    await sheet.commit();
-    return overview.employees.length;
-  }
-
-  private async writeDateSummaries(
-    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
-    currentUser: CurrentUser,
-    filters: ReportFilters,
-  ): Promise<number> {
-    const scope =
-      currentUser.role === Role.ADMIN
-        ? "org"
-        : currentUser.role === Role.SUB_ADMIN
-          ? "team"
-          : "me";
-    const overview = await this.reportsService.getOverview(
-      currentUser,
-      scope,
-      filters,
-    );
-
-    const byDate = new Map<
-      string,
-      {
-        date: string;
-        created: number;
-        completed: number;
-        submitted: number;
-        draft: number;
-      }
-    >();
-    for (const row of overview.completionTrend) {
-      byDate.set(row.date, {
-        date: row.date,
-        created: row.created,
-        completed: row.completed,
-        submitted: 0,
-        draft: 0,
-      });
-    }
-    for (const row of overview.reportTrend) {
-      const current = byDate.get(row.date) ?? {
-        date: row.date,
-        created: 0,
-        completed: 0,
-        submitted: 0,
-        draft: 0,
-      };
-      current.submitted = row.submitted;
-      current.draft = row.draft;
-      byDate.set(row.date, current);
-    }
-
-    const sheet = this.createSheet(
-      workbook,
-      SHEET_NAMES["date-summaries"],
-      DATE_SUMMARY_COLUMNS,
-    );
-    const rows = [...byDate.values()].sort((a, b) =>
-      a.date.localeCompare(b.date),
-    );
-    for (const row of rows) {
-      sheet.addRow(row).commit();
-    }
-
-    await sheet.commit();
-    return rows.length;
   }
 }

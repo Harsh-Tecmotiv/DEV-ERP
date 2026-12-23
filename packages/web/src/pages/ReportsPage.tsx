@@ -65,11 +65,8 @@ const PRIORITY_COLORS: Record<string, string> = {
 
 const EXPORT_OPTIONS = [
   { type: "tasks", label: "Task records", managerOnly: false },
-  { type: "daily-reports", label: "Daily reports", managerOnly: false },
   { type: "blocked-tasks", label: "Blocked tasks", managerOnly: false },
-  { type: "date-summaries", label: "Date-wise summaries", managerOnly: false },
   { type: "employees", label: "Employee records", managerOnly: true },
-  { type: "team-progress", label: "Team progress", managerOnly: true },
 ] as const;
 
 const selectClass =
@@ -197,13 +194,6 @@ export default function ReportsPage() {
   const timeline = useMemo(() => {
     if (!overview) return [];
     const rows = [
-      ...overview.reportingHistory.map((r) => ({
-        key: `report-${r.id}`,
-        date: r.date,
-        title: `Daily report ${r.status.toLowerCase()}`,
-        subtitle: r.employee ?? "Report",
-        tone: "text-primary-600",
-      })),
       ...overview.upcomingDeadlines.map((t) => ({
         key: `task-${t.id}`,
         date: t.dueDate ? t.dueDate.slice(0, 10) : "unscheduled",
@@ -429,8 +419,6 @@ export default function ReportsPage() {
                       <th className="px-2 py-2">Blocked</th>
                       <th className="px-2 py-2">Overdue</th>
                       <th className="px-2 py-2">Effort (h)</th>
-                      <th className="px-2 py-2">Reports</th>
-                      <th className="px-2 py-2">Compliance</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -448,23 +436,6 @@ export default function ReportsPage() {
                         <td className="px-2 py-2 text-amber-600">{row.blocked}</td>
                         <td className="px-2 py-2 text-red-600">{row.overdue}</td>
                         <td className="px-2 py-2">{row.effortHours}</td>
-                        <td className="px-2 py-2">
-                          {row.reportsSubmitted}
-                          {row.reportsDraft ? ` (+${row.reportsDraft} draft)` : ""}
-                        </td>
-                        <td className="px-2 py-2">
-                          <Badge
-                            variant={
-                              row.complianceRate >= 80
-                                ? "success"
-                                : row.complianceRate >= 50
-                                  ? "warning"
-                                  : "destructive"
-                            }
-                          >
-                            {row.complianceRate}%
-                          </Badge>
-                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -487,7 +458,6 @@ export default function ReportsPage() {
                       <th className="px-2 py-2">Tasks</th>
                       <th className="px-2 py-2">Completed</th>
                       <th className="px-2 py-2">Blocked</th>
-                      <th className="px-2 py-2">Reports</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -500,7 +470,6 @@ export default function ReportsPage() {
                         <td className="px-2 py-2">{row.tasks}</td>
                         <td className="px-2 py-2 text-green-700">{row.completed}</td>
                         <td className="px-2 py-2 text-amber-600">{row.blocked}</td>
-                        <td className="px-2 py-2">{row.reportsSubmitted}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -577,47 +546,7 @@ export default function ReportsPage() {
           </div>
 
           {isManager ? (
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Daily Reporting History</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {overview.reportingHistory.length === 0 ? (
-                    <p className="py-4 text-center text-sm text-slate-400">
-                      No reports in this range.
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-slate-100">
-                      {overview.reportingHistory.map((report) => (
-                        <li
-                          key={report.id}
-                          className="flex items-center justify-between gap-2 py-2 text-sm"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate font-medium text-slate-800">
-                              {report.employee ?? "Employee"}
-                            </p>
-                            <p className="text-xs text-slate-400">{report.date}</p>
-                          </div>
-                          <Badge
-                            variant={
-                              report.status === "REVIEWED"
-                                ? "success"
-                                : report.status === "SUBMITTED"
-                                  ? "info"
-                                  : "outline"
-                            }
-                          >
-                            {report.status}
-                          </Badge>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </CardContent>
-              </Card>
-
+            <div className="grid gap-4">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base">Upcoming Deadlines</CardTitle>
@@ -788,38 +717,6 @@ export default function ReportsPage() {
               </ResponsiveContainer>
             </ChartCard>
 
-            <div className="lg:col-span-2">
-              <ChartCard
-                title="Daily Report Submission Trends"
-                empty={analytics.reportSubmissionTrends.length === 0}
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={analytics.reportSubmissionTrends}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Line
-                      type="monotone"
-                      dataKey="submitted"
-                      name="Submitted"
-                      stroke="#22c55e"
-                      strokeWidth={2}
-                      dot={false}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="draft"
-                      name="Draft"
-                      stroke="#94a3b8"
-                      strokeWidth={2}
-                      dot={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </ChartCard>
-            </div>
           </div>
         </div>
       ) : tab === "exports" ? (
@@ -875,10 +772,7 @@ export default function ReportsPage() {
             <CardContent className="grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
               <p><strong>Employee records</strong> — email, role, department, manager, hire date.</p>
               <p><strong>Task records</strong> — status, priority, assignee, dates, effort.</p>
-              <p><strong>Daily reports</strong> — full report fields and review comments.</p>
               <p><strong>Blocked tasks</strong> — blocker reason and blocked-since date.</p>
-              <p><strong>Team progress</strong> — per-employee completion and compliance.</p>
-              <p><strong>Date summaries</strong> — tasks created/completed and reports per day.</p>
             </CardContent>
           </Card>
         </div>

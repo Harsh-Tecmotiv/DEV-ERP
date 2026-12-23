@@ -127,10 +127,7 @@ export const ALL_ROLES: Role[] = [Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE];
 export const ReportExportType = {
   EMPLOYEES: "employees",
   TASKS: "tasks",
-  DAILY_REPORTS: "daily-reports",
   BLOCKED_TASKS: "blocked-tasks",
-  TEAM_PROGRESS: "team-progress",
-  DATE_SUMMARIES: "date-summaries",
 } as const;
 
 export type ReportExportType =

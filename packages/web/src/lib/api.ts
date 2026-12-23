@@ -723,9 +723,6 @@ export interface ReportEmployeeRow {
   blocked: number;
   overdue: number;
   effortHours: number;
-  reportsSubmitted: number;
-  reportsDraft: number;
-  complianceRate: number;
 }
 
 export interface ReportOverview {
@@ -750,7 +747,6 @@ export interface ReportOverview {
     tasks: number;
     completed: number;
     blocked: number;
-    reportsSubmitted: number;
   }[];
   blockedTasks: {
     id: string;
@@ -769,14 +765,6 @@ export interface ReportOverview {
     priority: string;
   }[];
   completionTrend: { date: string; completed: number; created: number }[];
-  reportTrend: { date: string; submitted: number; draft: number }[];
-  reportingHistory: {
-    id: string;
-    date: string;
-    employee: string | null;
-    status: string;
-    submittedAt: string | null;
-  }[];
   upcomingDeadlines: {
     id: string;
     title: string;
@@ -795,7 +783,6 @@ export interface ReportAnalytics {
     blocked: number;
   }[];
   priorityDistribution: { name: string; value: number }[];
-  reportSubmissionTrends: { date: string; submitted: number; draft: number }[];
   contextNote: string;
 }
 

@@ -108,14 +108,6 @@ describe("ExportService", () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it("forbids employees from exporting team progress", async () => {
-    const { stream } = collector();
-
-    await expect(
-      service.writeExport("team-progress", employee, {}, stream),
-    ).rejects.toThrow(ForbiddenException);
-  });
-
   it("scopes a Sub-Admin task export to the team", async () => {
     prisma.employeeProfile.findMany.mockResolvedValue([{ userId: "emp-1" }]);
     const { stream } = collector();
@@ -157,15 +149,4 @@ describe("ExportService", () => {
     expect(fetchPage).toHaveBeenNthCalledWith(2, 2, 2);
   });
 
-  it("writes a Team Progress worksheet for managers", async () => {
-    prisma.user.findMany.mockResolvedValue([
-      { id: "emp-1", email: "emp@erp.test" },
-    ]);
-    const { stream, buffer } = collector();
-
-    await service.writeExport("team-progress", subAdmin, {}, stream);
-
-    const workbook = await loadWorkbook(buffer());
-    expect(workbook.getWorksheet("Team Progress")).toBeTruthy();
-  });
 });

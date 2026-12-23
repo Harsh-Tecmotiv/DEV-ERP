@@ -10,10 +10,7 @@ import { ExportService } from "./export.service";
 const EXPORT_TYPES = [
   ReportExportType.EMPLOYEES,
   ReportExportType.TASKS,
-  ReportExportType.DAILY_REPORTS,
   ReportExportType.BLOCKED_TASKS,
-  ReportExportType.TEAM_PROGRESS,
-  ReportExportType.DATE_SUMMARIES,
 ] as const;
 
 const exportQuerySchema = z.object({

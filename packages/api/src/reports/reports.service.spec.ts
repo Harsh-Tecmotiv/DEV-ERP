@@ -131,24 +131,6 @@ describe("ReportsService", () => {
       );
     });
 
-    it("computes per-employee compliance from submitted reports over working days", async () => {
-      prisma.user.findMany.mockResolvedValue([
-        { id: "emp-1", email: "emp@erp.test" },
-      ]);
-      prisma.dailyReport.findMany.mockResolvedValue([
-        { id: "r1", userId: "emp-1", status: "SUBMITTED", reportDate: new Date(2026, 11, 7) },
-        { id: "r2", userId: "emp-1", status: "REVIEWED", reportDate: new Date(2026, 11, 8) },
-      ]);
-
-      // 2026-12-07 .. 2026-12-11 = 5 working days (Mon-Fri)
-      const result = await service.getOverview(admin, "org", {
-        startDate: "2026-12-07",
-        endDate: "2026-12-11",
-      });
-
-      expect(result.employees[0].complianceRate).toBe(40);
-    });
-
     it("groups a completion trend by day", async () => {
       prisma.task.findMany.mockResolvedValue([
         task({
