@@ -792,6 +792,7 @@ export class TasksService {
 
     if (currentUser.role === Role.SUB_ADMIN) {
       const isTeamMember =
+        assigneeId === currentUser.id ||
         assignee.employeeProfile?.subAdminId === currentUser.id ||
         assignee.employeeProfile?.reportingManagerId === currentUser.id;
       if (!isTeamMember) {
