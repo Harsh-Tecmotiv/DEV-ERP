@@ -12,6 +12,8 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { CompleteOverrideModal, needsSubtaskOverride } from "@/components/tasks/CompleteOverrideModal";
 import { TaskAttachments } from "@/components/tasks/TaskAttachments";
+import { EditWorkModal } from "@/components/tasks/EditWorkModal";
+import { SubtaskCommentsModal } from "@/components/tasks/SubtaskCommentsModal";
 import { WorkloadWarningModal } from "@/components/tasks/WorkloadWarningModal";
 import {
   Card,
@@ -68,6 +70,9 @@ export default function TaskDetailsPage() {
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [overrideMessage, setOverrideMessage] = useState<string | null>(null);
+  const [editingTask, setEditingTask] = useState(false);
+  const [editingSub, setEditingSub] = useState<any>(null);
+  const [commentingSub, setCommentingSub] = useState<any>(null);
   const [blockOpen, setBlockOpen] = useState(false);
   const [blockReason, setBlockReason] = useState("");
   const [blockedByPerson, setBlockedByPerson] = useState("");
@@ -236,6 +241,17 @@ export default function TaskDetailsPage() {
     }
   };
 
+  const handleDeleteSubtask = async (sub: any) => {
+    if (!window.confirm(`Delete subtask "${sub.title}"? Its comments go with it.`)) return;
+    setActionError(null);
+    try {
+      await subtasksApi.remove(sub.id);
+      await refresh();
+    } catch (err: any) {
+      setActionError(err?.message || "Failed to delete the subtask");
+    }
+  };
+
   const handleStatusChange = async (newStatus: string) => {
     if (!task) return;
     setUpdatingStatus(true);
@@ -321,6 +337,12 @@ export default function TaskDetailsPage() {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-start justify-end gap-2">
+        {isManager ? (
+          <Button size="sm" variant="outline" onClick={() => setEditingTask(true)}>
+            Edit task
+          </Button>
+        ) : null}
         {user?.role === "ADMIN" ? (
           confirmDelete ? (
             <div className="flex flex-col items-end gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
@@ -360,6 +382,7 @@ export default function TaskDetailsPage() {
             </Button>
           )
         ) : null}
+        </div>
       </div>
 
       {actionError ? (
@@ -639,6 +662,7 @@ export default function TaskDetailsPage() {
                           : ""}
                       </p>
                     </div>
+                    <div className="flex flex-col gap-1.5 sm:items-end">
                     {canUpdateSub ? (
                       <div className="flex flex-wrap gap-1.5">
                         {["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"].map((st) => (
@@ -664,6 +688,22 @@ export default function TaskDetailsPage() {
                         ))}
                       </div>
                     ) : null}
+                    <div className="flex flex-wrap gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => setCommentingSub(sub)}>
+                        Comments
+                      </Button>
+                      {isManager ? (
+                        <Button size="sm" variant="ghost" onClick={() => setEditingSub(sub)}>
+                          Edit
+                        </Button>
+                      ) : null}
+                      {user?.role === "ADMIN" || (isManager && sub.createdById === user?.id) ? (
+                        <Button size="sm" variant="ghost" onClick={() => void handleDeleteSubtask(sub)}>
+                          Delete
+                        </Button>
+                      ) : null}
+                    </div>
+                    </div>
                   </div>
                 );
               })}
@@ -939,6 +979,32 @@ export default function TaskDetailsPage() {
             </form>
           </div>
         </div>
+      ) : null}
+
+      {editingTask ? (
+        <EditWorkModal
+          heading="Edit task"
+          item={task}
+          onClose={() => setEditingTask(false)}
+          onSave={async (changes) => {
+            await tasksApi.update(task.id, changes);
+            await refresh();
+          }}
+        />
+      ) : null}
+      {editingSub ? (
+        <EditWorkModal
+          heading="Edit subtask"
+          item={editingSub}
+          onClose={() => setEditingSub(null)}
+          onSave={async (changes) => {
+            await subtasksApi.update(editingSub.id, changes);
+            await refresh();
+          }}
+        />
+      ) : null}
+      {commentingSub ? (
+        <SubtaskCommentsModal subtask={commentingSub} onClose={() => setCommentingSub(null)} />
       ) : null}
 
       <CompleteOverrideModal
