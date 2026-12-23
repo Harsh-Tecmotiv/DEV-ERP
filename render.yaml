@@ -11,11 +11,7 @@ services:
         value: production
       - key: DATABASE_URL
         sync: false
-      - key: SESSION_SECRET
-        generateValue: true
       - key: APP_URL
-        sync: false
-      - key: API_URL
         sync: false
       - key: CORS_ORIGIN
         sync: false
