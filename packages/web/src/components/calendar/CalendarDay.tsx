@@ -1,5 +1,5 @@
 import { CalendarEntry } from "@/lib/api";
-import { entryOccursOn, formatFullDate } from "@/lib/calendar";
+import { entryOccursOn, formatFullDate, formatDate } from "@/lib/calendar";
 import { CalendarEntryPill, EntryKindBadge } from "./CalendarEntryPill";
 
 interface CalendarDayProps {
@@ -42,7 +42,7 @@ export function CalendarDay({ anchor, entries, onSelect }: CalendarDayProps) {
                 <p className="mt-1 text-xs text-slate-400">
                   {entry.assignee?.email ?? "Unassigned"}
                   {entry.due
-                    ? ` · due ${new Date(entry.due).toLocaleDateString()}`
+                    ? ` · due ${formatDate(entry.due)}`
                     : ""}
                 </p>
               </div>

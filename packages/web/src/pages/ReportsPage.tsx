@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ReportAnalytics,
@@ -566,7 +567,7 @@ export default function ReportsPage() {
                         <p className="text-xs text-slate-500">
                           {task.assignee ?? "Unassigned"} ·{" "}
                           {task.dueDate
-                            ? new Date(task.dueDate).toLocaleDateString()
+                            ? formatDate(task.dueDate)
                             : "no due date"}
                         </p>
                       </li>
@@ -605,7 +606,7 @@ export default function ReportsPage() {
                           </div>
                           <span className="shrink-0 text-xs font-semibold text-slate-500">
                             {task.dueDate
-                              ? new Date(task.dueDate).toLocaleDateString()
+                              ? formatDate(task.dueDate)
                               : "—"}
                           </span>
                         </li>

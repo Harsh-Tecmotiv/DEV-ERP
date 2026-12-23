@@ -4,7 +4,7 @@ import { CalendarEntry, calendarApi } from "@/lib/api";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { toDateKey } from "@/lib/calendar";
+import { formatDate } from "@/lib/calendar";
 
 interface CalendarEntryModalProps {
   entry: CalendarEntry | null;
@@ -30,8 +30,8 @@ export function CalendarEntryModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setStartDate(entry?.start ? toDateKey(new Date(entry.start)) : "");
-    setDueDate(entry?.due ? toDateKey(new Date(entry.due)) : "");
+    setStartDate(entry?.start ? entry.start.slice(0, 10) : "");
+    setDueDate(entry?.due ? entry.due.slice(0, 10) : "");
     setError(null);
   }, [entry]);
 
@@ -41,20 +41,20 @@ export function CalendarEntryModal({
   const canEdit = canSchedule && isTask;
 
   const save = async () => {
-    const originalStart = entry.start ? toDateKey(new Date(entry.start)) : "";
-    const originalDue = entry.due ? toDateKey(new Date(entry.due)) : "";
+    const originalStart = entry.start ? entry.start.slice(0, 10) : "";
+    const originalDue = entry.due ? entry.due.slice(0, 10) : "";
 
     // Only send what actually changed: resubmitting an unchanged date would
     // truncate its time-of-day and fire a false deadline notification.
     const payload: { startDate?: string | null; dueDate?: string | null } = {};
     if (startDate !== originalStart) {
       payload.startDate = startDate
-        ? new Date(`${startDate}T00:00:00`).toISOString()
+        ? startDate
         : null;
     }
     if (dueDate !== originalDue) {
       payload.dueDate = dueDate
-        ? new Date(`${dueDate}T00:00:00`).toISOString()
+        ? dueDate
         : null;
     }
 
@@ -116,13 +116,13 @@ export function CalendarEntryModal({
           {entry.start ? (
             <div className="flex gap-2">
               <dt className="w-20 text-slate-400">Starts</dt>
-              <dd>{new Date(entry.start).toLocaleDateString()}</dd>
+              <dd>{formatDate(entry.start)}</dd>
             </div>
           ) : null}
           {entry.due ? (
             <div className="flex gap-2">
               <dt className="w-20 text-slate-400">Due</dt>
-              <dd>{new Date(entry.due).toLocaleDateString()}</dd>
+              <dd>{formatDate(entry.due)}</dd>
             </div>
           ) : null}
           {entry.completedAt ? (

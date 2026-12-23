@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -125,7 +126,7 @@ export default function ProjectDetailsPage() {
       priority: taskPriority,
       difficultyGrade,
       assigneeId,
-      dueDate: dueDate ? new Date(`${dueDate}T00:00:00`).toISOString() : null,
+      dueDate: dueDate || null,
     };
 
     setSavingTask(true);
@@ -171,7 +172,7 @@ export default function ProjectDetailsPage() {
         priority: taskPriority,
         difficultyGrade,
         assigneeId,
-        dueDate: dueDate ? new Date(`${dueDate}T00:00:00`).toISOString() : null,
+        dueDate: dueDate || null,
       });
       setWarningOpen(true);
       return;
@@ -321,7 +322,7 @@ export default function ProjectDetailsPage() {
             <Calendar className="h-3.5 w-3.5" />
             Due:{" "}
             <strong className="text-ink">
-              {project.dueDate ? new Date(project.dueDate).toLocaleDateString() : "No due date"}
+              {project.dueDate ? formatDate(project.dueDate) : "No due date"}
             </strong>
           </span>
         </div>
@@ -372,7 +373,7 @@ export default function ProjectDetailsPage() {
                   <div className="mt-2 flex items-center justify-between text-xs text-ink-500">
                     <span>{t.assignee?.email}</span>
                     {t.dueDate ? (
-                      <span>Due {new Date(t.dueDate).toLocaleDateString()}</span>
+                      <span>Due {formatDate(t.dueDate)}</span>
                     ) : null}
                   </div>
                   {subPct !== null ? (

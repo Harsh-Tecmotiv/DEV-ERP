@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -176,7 +177,7 @@ export default function TasksPage() {
       description: taskDesc.trim() || undefined,
       priority: taskPriority,
       ...(isManager ? { difficultyGrade: taskDifficulty } : {}),
-      dueDate: taskDueDate ? new Date(taskDueDate).toISOString() : null,
+      dueDate: taskDueDate || null,
       assigneeId: taskAssigneeId || user?.id || "",
     };
 
@@ -215,7 +216,7 @@ export default function TasksPage() {
         description: taskDesc.trim() || undefined,
         priority: taskPriority,
         difficultyGrade: taskDifficulty,
-        dueDate: taskDueDate ? new Date(taskDueDate).toISOString() : null,
+        dueDate: taskDueDate || null,
         assigneeId: taskAssigneeId || user?.id || "",
       });
       setWarningOpen(true);
@@ -478,7 +479,7 @@ export default function TasksPage() {
                         </td>
                         <td className="px-4 py-3 text-sm text-slate-500">
                           {task.dueDate
-                            ? new Date(task.dueDate).toLocaleDateString()
+                            ? formatDate(task.dueDate)
                             : "—"}
                         </td>
                         {isAdmin ? (

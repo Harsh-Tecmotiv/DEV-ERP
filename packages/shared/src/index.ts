@@ -222,13 +222,72 @@ export const notificationPreferencesSchema = z.object({
   push: z.boolean().optional(),
 });
 
+// Calendar dates (start, due, event day) are plain days, stored as UTC midnight.
+
+export const DEFAULT_TIME_ZONE = "Asia/Kolkata";
+
+/** `YYYY-MM-DD` (anything after the day is ignored) or a Date, as UTC midnight. */
+export function toCalendarDate(value?: string | Date | null): Date | null {
+  if (!value) return null;
+  const key = typeof value === "string" ? value.slice(0, 10) : value.toISOString().slice(0, 10);
+  const date = new Date(`${key}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && dateKey(date) === key ? date : null;
+}
+
+export function dateKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * 86_400_000);
+}
+
+/** The calendar day it is in `timeZone` at the instant `now`. */
+export function todayIn(timeZone: string, now: Date = new Date()): Date {
+  // en-CA formats as YYYY-MM-DD
+  const key = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  return new Date(`${key}T00:00:00Z`);
+}
+
+/** The instant at which the calendar day `day` begins in `timeZone`. */
+export function zonedDayStart(day: Date, timeZone: string): Date {
+  const format = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  const offset = (instant: number) => {
+    const part: Record<string, number> = {};
+    for (const { type, value } of format.formatToParts(instant)) part[type] = Number(value);
+    const wall = Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute, part.second);
+    return wall - instant;
+  };
+  // Second pass settles days on which the offset changes (daylight saving).
+  const guess = day.getTime() - offset(day.getTime());
+  return new Date(day.getTime() - offset(guess));
+}
+
+export const calendarDateSchema = z
+  .string()
+  .refine((value) => toCalendarDate(value) !== null, "Invalid date");
+
 export const createProjectSchema = z.object({
   name: z.string().min(1, "Project name is required").max(200),
   description: z.string().optional(),
   status: z.enum(["PLANNING", "ACTIVE", "ON_HOLD", "COMPLETED", "ARCHIVED"]).optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
-  startDate: z.string().datetime().optional().nullable(),
-  dueDate: z.string().datetime().optional().nullable(),
+  startDate: calendarDateSchema.optional().nullable(),
+  dueDate: calendarDateSchema.optional().nullable(),
   ownerId: z.string().uuid("Invalid project owner").optional(),
   memberIds: z.array(z.string().uuid()).optional(),
 });
@@ -238,8 +297,8 @@ export const updateProjectSchema = z.object({
   description: z.string().optional().nullable(),
   status: z.enum(["PLANNING", "ACTIVE", "ON_HOLD", "COMPLETED", "ARCHIVED"]).optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
-  startDate: z.string().datetime().optional().nullable(),
-  dueDate: z.string().datetime().optional().nullable(),
+  startDate: calendarDateSchema.optional().nullable(),
+  dueDate: calendarDateSchema.optional().nullable(),
   ownerId: z.string().uuid("Invalid project owner").optional(),
 });
 
@@ -249,7 +308,7 @@ export const createTaskSchema = z.object({
   description: z.string().optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
   difficultyGrade: z.enum(["A", "B", "C", "D", "E"]).optional().nullable(),
-  dueDate: z.string().datetime().optional().nullable(),
+  dueDate: calendarDateSchema.optional().nullable(),
   assigneeId: z.string().uuid("Invalid assignee"),
   acknowledgeWorkloadWarning: z.boolean().optional(),
   workloadOverrideReason: z.string().max(500).optional(),
@@ -262,8 +321,8 @@ export const updateTaskSchema = z.object({
   status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"]).optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
   difficultyGrade: z.enum(["A", "B", "C", "D", "E"]).optional().nullable(),
-  startDate: z.string().datetime().optional().nullable(),
-  dueDate: z.string().datetime().optional().nullable(),
+  startDate: calendarDateSchema.optional().nullable(),
+  dueDate: calendarDateSchema.optional().nullable(),
   assigneeId: z.string().uuid("Invalid assignee").optional(),
   acknowledgeWorkloadWarning: z.boolean().optional(),
   workloadOverrideReason: z.string().max(500).optional(),
@@ -277,8 +336,8 @@ export const createSubtaskSchema = z.object({
   status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"]).optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
   difficultyGrade: z.enum(["A", "B", "C", "D", "E"]).optional().nullable(),
-  startDate: z.string().datetime().optional().nullable(),
-  dueDate: z.string().datetime().optional().nullable(),
+  startDate: calendarDateSchema.optional().nullable(),
+  dueDate: calendarDateSchema.optional().nullable(),
   assigneeId: z.string().uuid("Invalid assignee"),
   acknowledgeWorkloadWarning: z.boolean().optional(),
   workloadOverrideReason: z.string().max(500).optional(),
@@ -290,8 +349,8 @@ export const updateSubtaskSchema = z.object({
   status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"]).optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
   difficultyGrade: z.enum(["A", "B", "C", "D", "E"]).optional().nullable(),
-  startDate: z.string().datetime().optional().nullable(),
-  dueDate: z.string().datetime().optional().nullable(),
+  startDate: calendarDateSchema.optional().nullable(),
+  dueDate: calendarDateSchema.optional().nullable(),
   assigneeId: z.string().uuid("Invalid assignee").optional(),
   acknowledgeWorkloadWarning: z.boolean().optional(),
   workloadOverrideReason: z.string().max(500).optional(),

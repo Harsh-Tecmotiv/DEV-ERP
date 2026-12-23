@@ -12,8 +12,7 @@ import {
   Role,
   TaskPriority,
   TaskStatus,
-  WorkloadLevel,
-} from "@erp/shared";
+  WorkloadLevel, toCalendarDate } from "@erp/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationService } from "../notifications/notification.service";
 import { WorkloadService } from "../workload/workload.service";
@@ -25,13 +24,6 @@ interface CurrentUser {
   email: string;
   role: Role;
   isActive: boolean;
-}
-
-function toLocalMidnight(value?: string | null): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 function stripRestrictedFields<T extends Record<string, any>>(
@@ -183,8 +175,8 @@ export class SubtasksService {
         difficultyGrade: effectiveGrade,
         workloadOverrideAcknowledged: Boolean(data.acknowledgeWorkloadWarning),
         workloadOverrideReason: data.workloadOverrideReason?.trim() || null,
-        startDate: toLocalMidnight(data.startDate),
-        dueDate: toLocalMidnight(data.dueDate),
+        startDate: toCalendarDate(data.startDate),
+        dueDate: toCalendarDate(data.dueDate),
         completedAt:
           data.status === TaskStatus.COMPLETED ? new Date() : null,
         assigneeId: data.assigneeId,
@@ -319,10 +311,10 @@ export class SubtasksService {
         }),
         ...(data.assigneeId !== undefined && { assigneeId: data.assigneeId }),
         ...(data.startDate !== undefined && {
-          startDate: toLocalMidnight(data.startDate),
+          startDate: toCalendarDate(data.startDate),
         }),
         ...(data.dueDate !== undefined && {
-          dueDate: toLocalMidnight(data.dueDate),
+          dueDate: toCalendarDate(data.dueDate),
         }),
         ...(data.acknowledgeWorkloadWarning
           ? {

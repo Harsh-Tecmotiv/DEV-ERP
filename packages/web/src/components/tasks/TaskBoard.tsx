@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -181,9 +182,7 @@ export function TaskBoard({ tasks, movingId, onMove, onDelete }: TaskBoardProps)
                       {task.dueDate ? (
                         <span className="flex shrink-0 items-center gap-1">
                           <CalendarDays className="h-3 w-3" />
-                          {new Date(task.dueDate).toLocaleDateString(
-                            undefined,
-                            { month: "short", day: "numeric" },
+                          {formatDate(task.dueDate, { month: "short", day: "numeric" },
                           )}
                         </span>
                       ) : null}

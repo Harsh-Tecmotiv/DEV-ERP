@@ -12,7 +12,7 @@ import {
   Query,
 } from "@nestjs/common";
 import { z } from "zod";
-import { EventCategory, EventVisibility, Role } from "@erp/shared";
+import { EventCategory, EventVisibility, Role, calendarDateSchema } from "@erp/shared";
 import { Auth } from "../common/decorators/auth.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { TasksService } from "../tasks/tasks.service";
@@ -21,8 +21,8 @@ import { CalendarEventsService } from "./calendar-events.service";
 
 const scheduleSchema = z
   .object({
-    startDate: z.string().datetime().optional().nullable(),
-    dueDate: z.string().datetime().optional().nullable(),
+    startDate: calendarDateSchema.optional().nullable(),
+    dueDate: calendarDateSchema.optional().nullable(),
   })
   .refine((value) => value.startDate !== undefined || value.dueDate !== undefined, {
     message: "Nothing to update",

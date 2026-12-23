@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -99,8 +100,8 @@ export default function ProjectsPage() {
         description: description.trim() || undefined,
         status,
         priority,
-        startDate: startDate ? new Date(`${startDate}T00:00:00`).toISOString() : null,
-        dueDate: dueDate ? new Date(`${dueDate}T00:00:00`).toISOString() : null,
+        startDate: startDate || null,
+        dueDate: dueDate || null,
         memberIds: selectedMembers,
       });
       setModalOpen(false);
@@ -267,7 +268,7 @@ export default function ProjectsPage() {
                     {project.dueDate ? (
                       <span className="inline-flex shrink-0 items-center gap-1">
                         <Calendar className="h-3.5 w-3.5" />
-                        {new Date(project.dueDate).toLocaleDateString()}
+                        {formatDate(project.dueDate)}
                       </span>
                     ) : null}
                   </div>

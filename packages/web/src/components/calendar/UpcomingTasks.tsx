@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { CalendarEntry } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CalendarClock } from "lucide-react";
@@ -36,7 +37,7 @@ export function UpcomingTasks({ entries, onSelect }: UpcomingTasksProps) {
                     </span>
                     <span className="shrink-0 text-xs font-semibold text-slate-500">
                       {entry.due
-                        ? new Date(entry.due).toLocaleDateString(undefined, {
+                        ? formatDate(entry.due, {
                             month: "short",
                             day: "numeric",
                           })

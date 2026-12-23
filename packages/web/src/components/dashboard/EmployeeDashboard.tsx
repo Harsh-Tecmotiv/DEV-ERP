@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { dashboardApi } from "@/lib/api";
@@ -143,7 +144,7 @@ export default function EmployeeDashboard() {
                       <div className="text-sm text-slate-900">{task.title}</div>
                     </div>
                     <div className="text-xs text-slate-500">
-                      {new Date(task.dueDate).toLocaleDateString()}
+                      {formatDate(task.dueDate)}
                     </div>
                   </div>
                 ))

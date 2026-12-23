@@ -267,7 +267,7 @@ describe("TasksService", () => {
       expect(prisma.task.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            startDate: new Date(2026, 11, 1),
+            startDate: new Date("2026-12-01T00:00:00.000Z"),
           }),
         }),
       );
@@ -353,18 +353,18 @@ describe("TasksService", () => {
       ).resolves.toBeTruthy();
     });
 
-    it("stores scheduled dates at local midnight", async () => {
+    it("stores a scheduled date as that calendar day at UTC midnight", async () => {
       const existing = { ...task, assigneeId: "emp-1", dueDate: null };
       prisma.task.findUnique.mockResolvedValue(existing);
       prisma.task.update.mockResolvedValue({
         ...existing,
-        dueDate: new Date(2026, 11, 10),
+        dueDate: new Date("2026-12-10T00:00:00.000Z"),
       });
 
       await service.update("task-1", { dueDate: "2026-12-10T15:30:00" }, admin);
 
       expect(prisma.task.update.mock.calls[0][0].data.dueDate).toEqual(
-        new Date(2026, 11, 10),
+        new Date("2026-12-10T00:00:00.000Z"),
       );
     });
 
@@ -373,7 +373,7 @@ describe("TasksService", () => {
         ...task,
         taskIdentifier: "TASK-0001",
         assigneeId: "emp-1",
-        dueDate: new Date(2026, 11, 10),
+        dueDate: new Date("2026-12-10T00:00:00.000Z"),
       };
       prisma.task.findUnique.mockResolvedValue(existing);
       prisma.task.update.mockResolvedValue({ ...existing });

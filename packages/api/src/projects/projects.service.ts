@@ -9,8 +9,7 @@ import {
   ProjectStatus,
   Role,
   TaskPriority,
-  TaskStatus,
-} from "@erp/shared";
+  TaskStatus, toCalendarDate } from "@erp/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationService } from "../notifications/notification.service";
 import {
@@ -53,13 +52,6 @@ interface UpdateProjectInput {
   startDate?: string | null;
   dueDate?: string | null;
   ownerId?: string;
-}
-
-function toLocalMidnight(value?: string | null): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 @Injectable()
@@ -308,8 +300,8 @@ export class ProjectsService {
         description: data.description?.trim() || null,
         status: data.status ?? ProjectStatus.ACTIVE,
         priority: data.priority ?? TaskPriority.MEDIUM,
-        startDate: toLocalMidnight(data.startDate),
-        dueDate: toLocalMidnight(data.dueDate),
+        startDate: toCalendarDate(data.startDate),
+        dueDate: toCalendarDate(data.dueDate),
         ownerId,
         createdById: currentUser.id,
         members: {
@@ -364,8 +356,8 @@ export class ProjectsService {
           data.description !== undefined ? data.description?.trim() || null : undefined,
         status: data.status,
         priority: data.priority,
-        startDate: data.startDate !== undefined ? toLocalMidnight(data.startDate) : undefined,
-        dueDate: data.dueDate !== undefined ? toLocalMidnight(data.dueDate) : undefined,
+        startDate: data.startDate !== undefined ? toCalendarDate(data.startDate) : undefined,
+        dueDate: data.dueDate !== undefined ? toCalendarDate(data.dueDate) : undefined,
         ownerId: data.ownerId,
         completedAt:
           nextStatus === ProjectStatus.COMPLETED && !existing.completedAt

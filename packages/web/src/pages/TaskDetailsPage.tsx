@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -130,7 +131,7 @@ export default function TaskDetailsPage() {
       priority: subPriority,
       ...(subDifficulty ? { difficultyGrade: subDifficulty } : {}),
       assigneeId: subAssigneeId,
-      dueDate: subDueDate ? new Date(`${subDueDate}T00:00:00`).toISOString() : null,
+      dueDate: subDueDate || null,
     };
 
     setSavingSub(true);
@@ -176,7 +177,7 @@ export default function TaskDetailsPage() {
         priority: subPriority,
         ...(subDifficulty ? { difficultyGrade: subDifficulty } : {}),
         assigneeId: subAssigneeId,
-        dueDate: subDueDate ? new Date(`${subDueDate}T00:00:00`).toISOString() : null,
+        dueDate: subDueDate || null,
       });
       setSubWarningOpen(true);
       return;
@@ -478,7 +479,7 @@ export default function TaskDetailsPage() {
                 </p>
                 <p className="text-sm text-slate-800">
                   {task.startDate
-                    ? new Date(task.startDate).toLocaleDateString()
+                    ? formatDate(task.startDate)
                     : "—"}
                 </p>
               </div>
@@ -488,7 +489,7 @@ export default function TaskDetailsPage() {
                 </p>
                 <p className="text-sm text-slate-800">
                   {task.dueDate
-                    ? new Date(task.dueDate).toLocaleDateString()
+                    ? formatDate(task.dueDate)
                     : "—"}
                 </p>
               </div>
@@ -631,7 +632,7 @@ export default function TaskDetailsPage() {
                       <p className="text-xs text-slate-500">
                         {sub.assignee?.email}
                         {sub.dueDate
-                          ? ` · Due ${new Date(sub.dueDate).toLocaleDateString()}`
+                          ? ` · Due ${formatDate(sub.dueDate)}`
                           : ""}
                       </p>
                     </div>

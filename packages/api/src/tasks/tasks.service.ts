@@ -17,8 +17,7 @@ import {
   DifficultyGrade,
   WorkloadLevel,
   Role,
-  NotificationCategory,
-} from "@erp/shared";
+  NotificationCategory, toCalendarDate } from "@erp/shared";
 
 interface CurrentUser {
   id: string;
@@ -147,13 +146,6 @@ function stripRestrictedTaskFields<T extends Record<string, any>>(
 }
 
 /** Task dates are day-level: store them as local midnight. */
-function toLocalMidnight(value?: string | null): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
 @Injectable()
 export class TasksService {
   constructor(
@@ -379,7 +371,7 @@ export class TasksService {
           workloadOverrideAcknowledged: true,
           workloadOverrideReason: data.workloadOverrideReason?.trim() || null,
         }),
-        dueDate: toLocalMidnight(data.dueDate),
+        dueDate: toCalendarDate(data.dueDate),
         assigneeId: data.assigneeId,
         createdById: currentUser.id,
       },
@@ -436,8 +428,8 @@ export class TasksService {
           workloadOverrideAcknowledged: true,
           workloadOverrideReason: data.workloadOverrideReason?.trim() || null,
         }),
-        startDate: toLocalMidnight(data.startDate),
-        dueDate: toLocalMidnight(data.dueDate),
+        startDate: toCalendarDate(data.startDate),
+        dueDate: toCalendarDate(data.dueDate),
         estimatedEffort: data.estimatedEffort || null,
         assigneeId: data.assigneeId,
         createdById: currentUser.id,
@@ -572,18 +564,8 @@ export class TasksService {
       );
     }
 
-    const sameDay = (a?: Date | string | null, b?: Date | string | null) => {
-      const day = (value?: Date | string | null) => {
-        if (!value) return null;
-        const date = new Date(value);
-        return new Date(
-          date.getFullYear(),
-          date.getMonth(),
-          date.getDate(),
-        ).getTime();
-      };
-      return day(a) === day(b);
-    };
+    const sameDay = (a?: Date | string | null, b?: Date | string | null) =>
+      toCalendarDate(a)?.getTime() === toCalendarDate(b)?.getTime();
 
     const dueDateChanged =
       data.dueDate !== undefined && !sameDay(data.dueDate, task.dueDate);
@@ -608,10 +590,10 @@ export class TasksService {
           workloadOverrideReason: data.workloadOverrideReason?.trim() || null,
         }),
         ...(data.startDate !== undefined && {
-          startDate: toLocalMidnight(data.startDate),
+          startDate: toCalendarDate(data.startDate),
         }),
         ...(data.dueDate !== undefined && {
-          dueDate: toLocalMidnight(data.dueDate),
+          dueDate: toCalendarDate(data.dueDate),
         }),
         ...(data.status !== undefined && data.status === TaskStatus.COMPLETED
           ? { completedAt: new Date() }
@@ -882,7 +864,7 @@ export class TasksService {
       category: NotificationCategory.TASK,
       title: "Task deadline updated",
       content: `Task "${task.title}" (${task.taskIdentifier}) is now due ${
-        task.dueDate ? new Date(task.dueDate).toLocaleDateString() : "at a new date"
+        task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : "at a new date"
       }.`,
       link: `/tasks/${task.id}`,
     });
