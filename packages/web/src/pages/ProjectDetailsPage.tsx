@@ -1,3 +1,4 @@
+import { EditProjectModal } from "@/components/projects/EditProjectModal";
 import { formatDate } from "@/lib/calendar";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -62,6 +63,9 @@ export default function ProjectDetailsPage() {
   const [assessment, setAssessment] = useState<WorkloadAssessmentResponse | null>(null);
   const [warningOpen, setWarningOpen] = useState(false);
   const [pendingPayload, setPendingPayload] = useState<any>(null);
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [memberError, setMemberError] = useState<string | null>(null);
 
   // Add member state
   const [newMemberId, setNewMemberId] = useState("");
@@ -189,6 +193,17 @@ export default function ProjectDetailsPage() {
     }
   };
 
+  const handleRemoveMember = async (userId: string, email: string) => {
+    if (!id || !window.confirm(`Remove ${email} from this project?`)) return;
+    setMemberError(null);
+    try {
+      await projectsApi.removeMember(id, userId);
+      await loadProject();
+    } catch (err: any) {
+      setMemberError(err?.message || "Failed to remove the member");
+    }
+  };
+
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!id || !newMemberId) return;
@@ -275,6 +290,13 @@ export default function ProjectDetailsPage() {
               <option value="COMPLETED">Completed</option>
               <option value="ARCHIVED">Archived</option>
             </select>
+            <button
+              type="button"
+              onClick={() => setEditOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:bg-slate-50"
+            >
+              Edit
+            </button>
             <button
               type="button"
               onClick={() => setTaskModalOpen(true)}
@@ -421,10 +443,26 @@ export default function ProjectDetailsPage() {
             >
               <span className="font-medium text-ink">{m.user.email}</span>
               <span className="text-[10px] text-ink-400">{m.role}</span>
+              {canManage && m.userId !== project.ownerId ? (
+                <button
+                  type="button"
+                  onClick={() => void handleRemoveMember(m.userId, m.user.email)}
+                  aria-label={`Remove ${m.user.email}`}
+                  className="rounded-full px-1 text-ink-400 hover:text-red-600"
+                >
+                  ✕
+                </button>
+              ) : null}
             </div>
           ))}
         </div>
       </div>
+
+      {memberError ? <p className="text-sm text-red-600">{memberError}</p> : null}
+
+      {editOpen ? (
+        <EditProjectModal project={project} onClose={() => setEditOpen(false)} onSaved={loadProject} />
+      ) : null}
 
       {/* Add Task Modal */}
       {taskModalOpen ? (
