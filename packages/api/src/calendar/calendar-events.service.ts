@@ -117,6 +117,11 @@ export class CalendarEventsService {
       };
     }
 
+    // An Admin has no team of their own, so nobody would see a TEAM event
+    if (visibility === EventVisibility.TEAM) {
+      throw new BadRequestException("Admins should use Organization visibility");
+    }
+
     return { visibility, subAdminId: null };
   }
 

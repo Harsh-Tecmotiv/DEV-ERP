@@ -83,7 +83,6 @@ export function CalendarEventModal({
     role === "ADMIN"
       ? [
           { value: "PERSONAL", label: "Personal (Only me)" },
-          { value: "TEAM", label: "Team" },
           { value: "ORGANIZATION", label: "Organization (Everyone)" },
         ]
       : role === "SUB_ADMIN"
