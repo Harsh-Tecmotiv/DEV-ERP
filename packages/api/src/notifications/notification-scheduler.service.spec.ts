@@ -86,4 +86,41 @@ describe("NotificationSchedulerService", () => {
 
     expect(result).toEqual({ notified: 0, skipped: 2 });
   });
+
+  it("skips archived projects, deactivated assignees and deactivated managers", async () => {
+    const prisma = {
+      task: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: "t1",
+            title: "T",
+            taskIdentifier: "TASK-0001",
+            dueDate: new Date(),
+            assigneeId: "emp-1",
+            assignee: {
+              employeeProfile: {
+                reportingManagerId: "gone",
+                reportingManager: { isActive: false },
+                subAdminId: null,
+              },
+            },
+          },
+        ]),
+      },
+    };
+    const notifications = { createNotification: jest.fn().mockResolvedValue({}) };
+    const scheduler = new NotificationSchedulerService(
+      prisma as any,
+      notifications as any,
+    );
+
+    await scheduler.checkApproachingDeadlines();
+
+    const where = prisma.task.findMany.mock.calls[0][0].where;
+    expect(where.project).toEqual({ status: { not: "ARCHIVED" } });
+    expect(where.assignee).toEqual({ isActive: true });
+    expect(notifications.createNotification.mock.calls.map((c) => c[0].userId)).toEqual([
+      "emp-1",
+    ]);
+  });
 });

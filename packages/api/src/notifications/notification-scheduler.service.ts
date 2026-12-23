@@ -6,7 +6,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationService } from "./notification.service";
-import { NotificationCategory, TaskStatus } from "@erp/shared";
+import { NotificationCategory, ProjectStatus, TaskStatus } from "@erp/shared";
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const DUE_SOON_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -47,6 +47,8 @@ export class NotificationSchedulerService
       const tasks = await this.prisma.task.findMany({
         where: {
           status: { not: TaskStatus.COMPLETED },
+          project: { status: { not: ProjectStatus.ARCHIVED } },
+          assignee: { isActive: true },
           dueDate: {
             gte: now,
             lte: new Date(now.getTime() + DUE_SOON_WINDOW_MS),
@@ -57,7 +59,12 @@ export class NotificationSchedulerService
             select: {
               id: true,
               email: true,
-              employeeProfile: true,
+              employeeProfile: {
+                include: {
+                  reportingManager: { select: { isActive: true } },
+                  subAdmin: { select: { isActive: true } },
+                },
+              },
             },
           },
         },
@@ -75,10 +82,12 @@ export class NotificationSchedulerService
         const recipients = new Set<string>();
         if (task.assigneeId) recipients.add(task.assigneeId);
         const profile = task.assignee?.employeeProfile;
-        if (profile?.reportingManagerId) {
+        if (profile?.reportingManagerId && profile.reportingManager?.isActive !== false) {
           recipients.add(profile.reportingManagerId);
         }
-        if (profile?.subAdminId) recipients.add(profile.subAdminId);
+        if (profile?.subAdminId && profile.subAdmin?.isActive !== false) {
+          recipients.add(profile.subAdminId);
+        }
 
         for (const userId of recipients) {
           const result = await this.notificationService.createNotification({

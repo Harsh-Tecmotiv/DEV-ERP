@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { getSubAdminTeamIds } from "../projects/project-access.helper";
-import { Role, TaskStatus } from "@erp/shared";
+import { ProjectStatus, Role, TaskStatus } from "@erp/shared";
 
 export type ReportScope = "org" | "team" | "me";
 
@@ -210,7 +210,12 @@ export class ReportsService {
     const { taskWhere, employeeIds } =
       await this.resolveScope(currentUser, filters);
 
-    const where: any = { ...taskWhere };
+    // Archived projects and deactivated people are no longer current work.
+    const live = {
+      project: { status: { not: ProjectStatus.ARCHIVED } },
+      assignee: { isActive: true },
+    };
+    const where: any = { ...taskWhere, ...live };
     if (filters.status) where.status = filters.status;
     if (filters.priority) where.priority = filters.priority;
     // Unfinished overdue or blocked work matters however old it is.
@@ -244,6 +249,7 @@ export class ReportsService {
       this.prisma.task.findMany({
         where: {
           ...taskWhere,
+          ...live,
           status: { not: TaskStatus.COMPLETED },
           dueDate: { gte: today },
         },
