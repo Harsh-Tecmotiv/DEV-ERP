@@ -311,7 +311,10 @@ export class TasksService {
       throw new BadRequestException("A valid projectId is required to create a task");
     }
     if (typeof this.prisma.project?.findUnique === "function") {
-      await assertProjectAccess(this.prisma, projectId, currentUser);
+      const project = await assertProjectAccess(this.prisma, projectId, currentUser);
+      if (project.status === "COMPLETED" || project.status === "ARCHIVED") {
+        throw new BadRequestException("Reopen the project before adding tasks to it");
+      }
     }
     return projectId;
   }

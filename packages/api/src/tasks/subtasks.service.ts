@@ -158,6 +158,9 @@ export class SubtasksService {
     }
 
     const parentTask = await assertTaskAccess(this.prisma, taskId, currentUser);
+    if ((parentTask as any).status === TaskStatus.COMPLETED) {
+      throw new BadRequestException("Reopen the task before adding subtasks");
+    }
     await this.validateAssignee(data.assigneeId, currentUser);
 
     const effectiveGrade =
@@ -252,7 +255,7 @@ export class SubtasksService {
     const existing = await this.prisma.subtask.findUnique({
       where: { id },
       include: {
-        task: { select: { id: true, title: true, assigneeId: true, createdById: true } },
+        task: { select: { id: true, title: true, assigneeId: true, createdById: true, status: true } },
         assignee: { select: { id: true, email: true } },
       },
     });
@@ -262,6 +265,14 @@ export class SubtasksService {
     }
 
     await assertTaskAccess(this.prisma, existing.taskId, currentUser);
+
+    if (
+      existing.task?.status === TaskStatus.COMPLETED &&
+      data.status !== undefined &&
+      data.status !== TaskStatus.COMPLETED
+    ) {
+      throw new BadRequestException("Reopen the task before reopening its subtasks");
+    }
 
     if (currentUser.role === Role.EMPLOYEE) {
       if (existing.assigneeId !== currentUser.id) {
