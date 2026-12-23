@@ -254,7 +254,7 @@ export class TasksService {
         },
         comments: {
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 500,
           include: { author: { select: { id: true, email: true, role: true } } },
         },
         activities: {
