@@ -142,6 +142,22 @@ export class UsersService {
       }
     }
 
+    // Changing these would let a Sub-Admin take over or lock out an account
+    if (
+      currentUser.role !== Role.ADMIN &&
+      (data.email !== undefined || data.isActive !== undefined)
+    ) {
+      throw new ForbiddenException("Only Admins can change email or account status");
+    }
+
+    // An Admin locking or demoting themselves can leave no Admin at all
+    if (
+      user.id === currentUser.id &&
+      (data.isActive === false || (data.role !== undefined && data.role !== user.role))
+    ) {
+      throw new BadRequestException("You cannot deactivate or demote your own account");
+    }
+
     // Prevent email conflict
     if (data.email && data.email !== user.email) {
       const existing = await this.prisma.user.findUnique({ where: { email: data.email } });
@@ -154,6 +170,9 @@ export class UsersService {
     if (data.email !== undefined) updateData.email = data.email;
     if (data.role !== undefined) updateData.role = data.role;
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
+    if (data.isActive === false) {
+      await this.prisma.session.deleteMany({ where: { userId: id } });
+    }
 
     // Handle manager reassignment or department update within transaction
     if (

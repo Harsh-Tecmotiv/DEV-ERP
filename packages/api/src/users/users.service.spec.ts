@@ -224,4 +224,24 @@ describe("UsersService", () => {
       expect(result.isActive).toBe(false);
     });
   });
+
+  describe("updateUser - account protection", () => {
+    it("stops a Sub-Admin changing a team member's email or status", async () => {
+      prisma.user.findUnique.mockResolvedValue(employee);
+      await expect(
+        service.updateUser("emp-1", { email: "mine@x.com" }, subAdmin),
+      ).rejects.toThrow("Only Admins");
+      await expect(
+        service.updateUser("emp-1", { isActive: false }, subAdmin),
+      ).rejects.toThrow("Only Admins");
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it("stops an Admin deactivating themselves", async () => {
+      prisma.user.findUnique.mockResolvedValue(admin);
+      await expect(
+        service.updateUser("admin-1", { isActive: false }, admin),
+      ).rejects.toThrow("your own account");
+    });
+  });
 });
