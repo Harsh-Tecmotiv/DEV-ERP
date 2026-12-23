@@ -66,6 +66,30 @@ describe("CalendarService", () => {
     });
   });
 
+  describe("workload hours", () => {
+    it("shares a task's estimate over the days it spans", async () => {
+      prisma.user.findMany.mockResolvedValue([{ id: "emp-1", email: "emp@erp.test" }]);
+      prisma.task.findMany.mockResolvedValue([
+        {
+          id: "t1",
+          title: "Two weeks",
+          assigneeId: "emp-1",
+          startDate: new Date("2026-12-01T00:00:00Z"),
+          dueDate: new Date("2026-12-10T00:00:00Z"),
+          estimatedEffort: 20,
+        },
+      ]);
+
+      const result = await service.getWorkload(admin, {
+        startDate: "2026-12-01",
+        endDate: "2026-12-31",
+      });
+
+      expect(result.employees[0].peakDay?.effortHours).toBe(2);
+      expect(result.employees[0].overloaded).toBe(false);
+    });
+  });
+
   describe("range resolution", () => {
     it("expands a month anchor to the full month", async () => {
       const result = await service.getCalendar(admin, {

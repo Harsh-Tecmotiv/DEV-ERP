@@ -416,13 +416,18 @@ export class CalendarService {
         effortHours += effort;
         const from = (task.startDate ?? task.dueDate)!;
         const to = (task.dueDate ?? task.startDate)!;
+        // The estimate covers the whole task, so share it over its days.
+        const spanDays = Math.max(
+          1,
+          Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1,
+        );
         const first = from < start ? start : from;
         const last = to > rangeLast ? rangeLast : to;
         for (let day = first; day <= last; day = addDays(day, 1)) {
           const key = dateKey(day);
           const cell = days.get(key) ?? { taskCount: 0, effortHours: 0 };
           cell.taskCount += 1;
-          cell.effortHours += effort;
+          cell.effortHours += effort / spanDays;
           days.set(key, cell);
         }
       }
