@@ -2,6 +2,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { mockPrismaService } from "../__mocks__/prisma.mock";
 import { MAX_ATTACHMENT_BYTES, Role } from "@erp/shared";
 import { TaskAttachmentService } from "./task-attachment.service";
+import { downloadHeader } from "./download-header";
 
 describe("TaskAttachmentService", () => {
   let service: TaskAttachmentService;
@@ -58,5 +59,13 @@ describe("TaskAttachmentService", () => {
 
     await expect(service.deleteAttachment("a1", employee)).rejects.toThrow("cannot delete");
     expect(prisma.taskAttachment.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("downloadHeader", () => {
+  it("keeps the header ASCII and cannot be broken out of", () => {
+    expect(downloadHeader('é "a"\r\n(1).txt')).toBe(
+      "attachment; filename=\"_ _a___(1).txt\"; filename*=UTF-8''%C3%A9%20%22a%22%0D%0A%281%29.txt",
+    );
   });
 });

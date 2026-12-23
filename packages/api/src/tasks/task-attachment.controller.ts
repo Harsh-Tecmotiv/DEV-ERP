@@ -16,6 +16,7 @@ import { MAX_ATTACHMENT_BYTES, Role } from "@erp/shared";
 import { TaskAttachmentService, UploadedAttachment } from "./task-attachment.service";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { Auth } from "../common/decorators/auth.decorator";
+import { downloadHeader } from "./download-header";
 
 @Controller("tasks")
 export class TaskAttachmentController {
@@ -47,7 +48,7 @@ export class TaskAttachmentController {
     const file = await this.taskAttachmentService.getFile(id, user);
     // Always a download of opaque bytes: an uploaded HTML file must never
     // be rendered on this origin, whatever type the uploader claimed.
-    res.attachment(file.fileName);
+    res.setHeader("Content-Disposition", downloadHeader(file.fileName));
     res.setHeader("Content-Type", "application/octet-stream");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "private, no-store");
