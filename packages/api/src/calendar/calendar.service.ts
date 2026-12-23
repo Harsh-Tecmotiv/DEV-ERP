@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, Optional } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { DailyReportStatus, ProjectStatus, Role, TaskStatus } from "@erp/shared";
+import { ProjectStatus, Role, TaskStatus } from "@erp/shared";
 import { CalendarEventsService } from "./calendar-events.service";
 
 export type CalendarView = "month" | "week" | "day";
@@ -28,7 +28,7 @@ export interface CurrentUser {
 }
 
 export interface CalendarEntry {
-  kind: "TASK" | "PLANNED_WORK" | "REPORT_REMINDER" | "EVENT";
+  kind: "TASK" | "EVENT";
   id: string;
   title: string;
   date: string;
@@ -39,7 +39,6 @@ export interface CalendarEntry {
   priority?: string | null;
   assignee?: { id: string; email: string } | null;
   taskIdentifier?: string | null;
-  reportId?: string | null;
   href: string;
   overdue?: boolean;
   // CalendarEvent metadata
@@ -249,22 +248,6 @@ export class CalendarService {
       }),
     ]);
 
-    const plannedWhere: any = {
-      reportDate: { gte: start, lt: end },
-      plannedWork: { not: null },
-    };
-    if (scope.employeeIds) plannedWhere.userId = { in: scope.employeeIds };
-
-    const plannedReports = await this.prisma.dailyReport.findMany({
-      where: plannedWhere,
-      select: {
-        id: true,
-        reportDate: true,
-        plannedWork: true,
-        user: { select: { id: true, email: true } },
-      },
-    });
-
     const entries: CalendarEntry[] = tasks.map((t) =>
       this.toTaskEntry(t, anchor),
     );
@@ -342,56 +325,6 @@ export class CalendarService {
           href: `/calendar?event=${ev.id}`,
           canEdit: ev.canEdit,
           canDelete: ev.canDelete,
-        });
-      }
-    }
-
-    for (const report of plannedReports) {
-      const text = (report.plannedWork ?? "").trim();
-      if (!text) continue;
-      entries.push({
-        kind: "PLANNED_WORK",
-        id: `plan:${report.id}`,
-        title: text,
-        date: new Date(report.reportDate).toISOString(),
-        reportId: report.id,
-        assignee: report.user
-          ? { id: report.user.id, email: report.user.email }
-          : null,
-        href:
-          currentUser.role === Role.EMPLOYEE
-            ? "/daily-report"
-            : `/daily-reports/manager?report=${report.id}`,
-      });
-    }
-
-    // Daily-report reminder for the anchor day, only when it is in range.
-    if (anchor >= start && anchor < end) {
-      const userWhere: any = { isActive: true };
-      if (scope.employeeIds) userWhere.id = { in: scope.employeeIds };
-      else userWhere.role = Role.EMPLOYEE;
-      userWhere.dailyReports = {
-        none: {
-          reportDate: { gte: anchor, lt: this.addDays(anchor, 1) },
-          status: {
-            in: [DailyReportStatus.SUBMITTED, DailyReportStatus.REVIEWED],
-          },
-        },
-      };
-
-      const missing = await this.prisma.user.findMany({
-        where: userWhere,
-        select: { id: true, email: true },
-      });
-
-      for (const user of missing) {
-        entries.push({
-          kind: "REPORT_REMINDER",
-          id: `reminder:${user.id}:${this.dateKey(anchor)}`,
-          title: "Daily report not submitted",
-          date: anchor.toISOString(),
-          assignee: { id: user.id, email: user.email },
-          href: "/daily-report",
         });
       }
     }

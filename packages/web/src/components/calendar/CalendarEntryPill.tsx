@@ -22,12 +22,6 @@ function entryClasses(entry: CalendarEntry): string {
   if (entry.kind === "EVENT") {
     return eventCategoryClasses(entry.category);
   }
-  if (entry.kind === "PLANNED_WORK") {
-    return "border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100";
-  }
-  if (entry.kind === "REPORT_REMINDER") {
-    return "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100";
-  }
   if (entry.overdue) {
     return "border-red-200 bg-red-50 text-red-700 hover:bg-red-100";
   }
@@ -78,11 +72,7 @@ export function EntryKindBadge({ entry }: { entry: CalendarEntry }) {
   const label =
     entry.kind === "EVENT"
       ? entry.category || "Event"
-      : entry.kind === "TASK"
-        ? entry.taskIdentifier || "Task"
-        : entry.kind === "PLANNED_WORK"
-          ? "Planned"
-          : "Reminder";
+      : entry.taskIdentifier || "Task";
   return (
     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
       {label}

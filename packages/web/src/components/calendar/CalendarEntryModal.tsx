@@ -102,11 +102,7 @@ export function CalendarEntryModal({
             </p>
           </div>
           <Badge variant={entry.overdue ? "destructive" : "info"}>
-            {entry.kind === "TASK"
-              ? entry.status ?? "Task"
-              : entry.kind === "PLANNED_WORK"
-                ? "Planned work"
-                : "Reminder"}
+            {entry.status ?? "Task"}
           </Badge>
         </div>
 

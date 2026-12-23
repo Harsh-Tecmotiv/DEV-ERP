@@ -526,7 +526,7 @@ export const dashboardApi = {
 export type CalendarView = "month" | "week" | "day";
 
 export interface CalendarEntry {
-  kind: "TASK" | "PLANNED_WORK" | "REPORT_REMINDER" | "EVENT";
+  kind: "TASK" | "EVENT";
   id: string;
   title: string;
   date: string;
@@ -537,7 +537,6 @@ export interface CalendarEntry {
   priority?: string | null;
   assignee?: { id: string; email: string } | null;
   taskIdentifier?: string | null;
-  reportId?: string | null;
   href: string;
   overdue?: boolean;
   eventId?: string | null;

@@ -43,7 +43,6 @@ describe("CalendarService", () => {
     jest.clearAllMocks();
     prisma = mockPrismaService;
     prisma.task.findMany.mockResolvedValue([]);
-    prisma.dailyReport.findMany.mockResolvedValue([]);
     prisma.user.findMany.mockResolvedValue([]);
     prisma.employeeProfile.findMany.mockResolvedValue([]);
     prisma.employeeProfile.findUnique.mockResolvedValue(null);
@@ -185,41 +184,6 @@ describe("CalendarService", () => {
       const { entries } = await service.getCalendar(employee);
 
       expect(entries.find((e) => e.id === "t1")?.overdue).toBe(false);
-    });
-
-    it("adds PLANNED_WORK and REPORT_REMINDER entries", async () => {
-      prisma.dailyReport.findMany.mockResolvedValue([
-        {
-          id: "r1",
-          reportDate: new Date(),
-          plannedWork: "Plan the sprint",
-          user: { id: "emp-1", email: "emp@erp.test" },
-        },
-      ]);
-      prisma.user.findMany.mockResolvedValue([
-        { id: "emp-1", email: "emp@erp.test" },
-      ]);
-
-      const { entries } = await service.getCalendar(employee);
-
-      expect(entries.map((e) => e.kind)).toEqual(
-        expect.arrayContaining(["PLANNED_WORK", "REPORT_REMINDER"]),
-      );
-      expect(
-        entries.find((e) => e.kind === "PLANNED_WORK"),
-      ).toEqual(
-        expect.objectContaining({ id: "plan:r1", reportId: "r1", title: "Plan the sprint" }),
-      );
-    });
-
-    it("skips blank planned work", async () => {
-      prisma.dailyReport.findMany.mockResolvedValue([
-        { id: "r1", reportDate: new Date(), plannedWork: "   ", user: { id: "emp-1" } },
-      ]);
-
-      const { entries } = await service.getCalendar(employee);
-
-      expect(entries.some((e) => e.kind === "PLANNED_WORK")).toBe(false);
     });
 
     it("returns the next due tasks as upcoming, ordered by due date", async () => {
