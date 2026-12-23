@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import {
   CheckSquare,
@@ -62,7 +62,10 @@ export default function MainLayout() {
       <div className="md:pl-64">
         <TopNav onMenuClick={() => setSidebarOpen(true)} />
         <main className="mx-auto max-w-[1200px] px-3 py-4 pb-24 sm:px-6 sm:py-6 md:pb-8 lg:px-8 lg:py-8">
-          <Outlet />
+          {/* Keeps the menus on screen while a page's code is loading */}
+          <Suspense fallback={<p className="text-sm text-slate-500">Loading…</p>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

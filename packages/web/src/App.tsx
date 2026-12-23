@@ -1,28 +1,32 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import { ProtectedRoute, RoleGuard } from "@/components/RouteGuards";
 import MainLayout from "@/components/layout/MainLayout";
 import LoginPage from "@/pages/LoginPage";
-import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
-import ResetPasswordPage from "@/pages/ResetPasswordPage";
-import DashboardPage from "@/pages/DashboardPage";
-import UserManagementPage from "@/pages/UserManagementPage";
-import SettingsPage from "@/pages/SettingsPage";
-import NotFoundPage from "@/pages/NotFoundPage";
-import NotificationsPage from "@/pages/NotificationsPage";
-import TasksPage from "@/pages/TasksPage";
-import TaskDetailsPage from "@/pages/TaskDetailsPage";
-import ProjectsPage from "@/pages/ProjectsPage";
-import ProjectDetailsPage from "@/pages/ProjectDetailsPage";
-import WorkloadPage from "@/pages/WorkloadPage";
-import CalendarPage from "@/pages/CalendarPage";
-import ReportsPage from "@/pages/ReportsPage";
-import TeamPage from "@/pages/TeamPage";
-import AnnouncementsPage from "@/pages/AnnouncementsPage";
-import AuditLogsPage from "@/pages/AuditLogsPage";
 import { Role } from "@erp/shared";
+
+// Everything past the login screen loads when it is first opened
+const ForgotPasswordPage = lazy(() => import("@/pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("@/pages/ResetPasswordPage"));
+const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
+const UserManagementPage = lazy(() => import("@/pages/UserManagementPage"));
+const SettingsPage = lazy(() => import("@/pages/SettingsPage"));
+const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
+const NotificationsPage = lazy(() => import("@/pages/NotificationsPage"));
+const TasksPage = lazy(() => import("@/pages/TasksPage"));
+const TaskDetailsPage = lazy(() => import("@/pages/TaskDetailsPage"));
+const ProjectsPage = lazy(() => import("@/pages/ProjectsPage"));
+const ProjectDetailsPage = lazy(() => import("@/pages/ProjectDetailsPage"));
+const WorkloadPage = lazy(() => import("@/pages/WorkloadPage"));
+const CalendarPage = lazy(() => import("@/pages/CalendarPage"));
+const ReportsPage = lazy(() => import("@/pages/ReportsPage"));
+const TeamPage = lazy(() => import("@/pages/TeamPage"));
+const AnnouncementsPage = lazy(() => import("@/pages/AnnouncementsPage"));
+const AuditLogsPage = lazy(() => import("@/pages/AuditLogsPage"));
 
 function App() {
   return (
+    <Suspense fallback={<p className="p-8 text-center text-sm text-slate-500">Loading…</p>}>
     <Routes>
         {/* Public routes */}
         <Route path="/login" element={<LoginPage />} />
@@ -84,6 +88,7 @@ function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
     </Routes>
+    </Suspense>
   );
 }
 
