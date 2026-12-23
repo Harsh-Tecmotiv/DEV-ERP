@@ -54,14 +54,14 @@ export class AuditInterceptor implements NestInterceptor {
         response?.data?.user?.id;
       if (!actorId) return;
 
-      const baseUrl: string = request.baseUrl ?? "";
-      const segment = baseUrl.split("/").filter(Boolean).pop() ?? "";
-      const routePath: string = request.route?.path ?? "";
-      const suffix = routePath === "/" ? "" : routePath;
+      // Nest registers full paths ("/api/v1/users/:id"); req.baseUrl is empty
+      const path: string = `${request.baseUrl ?? ""}${request.route?.path ?? ""}`.replace(/\/$/, "");
+      const segment =
+        path.split("/").find((part) => part && part !== "api" && !/^v\d+$/.test(part)) ?? "";
 
       await this.auditService.record({
         actorId,
-        action: `${request.method} ${baseUrl}${suffix}`.trim(),
+        action: `${request.method} ${path}`.trim(),
         entityType: ENTITY_NAMES[segment] ?? "System",
         entityId:
           request.params?.id ??
