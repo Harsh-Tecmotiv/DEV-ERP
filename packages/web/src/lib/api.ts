@@ -27,6 +27,8 @@ export class ApiError extends Error {
   }
 }
 
+export const SESSION_EXPIRED_EVENT = "erp:session-expired";
+
 async function request<T>(
   input: RequestInfo | URL,
   init?: RequestInit,
@@ -40,6 +42,10 @@ async function request<T>(
   });
 
   if (!res.ok) {
+    // /auth/* uses 401 for wrong passwords; anywhere else it means signed out
+    if (res.status === 401 && !String(input).includes("/auth/")) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    }
     let message = `Request failed: ${res.status}`;
     let code = "HTTP_ERROR";
     let details: Record<string, string[]> | undefined;

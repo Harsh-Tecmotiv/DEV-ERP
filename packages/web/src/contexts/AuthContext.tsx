@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { Role } from "@erp/shared";
-import { authApi, CurrentUser, ApiError } from "@/lib/api";
+import { authApi, CurrentUser, ApiError, SESSION_EXPIRED_EVENT } from "@/lib/api";
 
 interface AuthContextType {
   user: CurrentUser | null;
@@ -42,6 +42,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       mounted = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const expired = () => {
+      setUser(null);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, expired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
   }, []);
 
   const login = useCallback(
