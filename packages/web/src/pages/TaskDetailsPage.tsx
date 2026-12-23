@@ -187,10 +187,11 @@ export default function TaskDetailsPage() {
 
   const handleSubtaskStatus = async (subtaskId: string, status: string) => {
     try {
+      setActionError(null);
       await subtasksApi.updateStatus(subtaskId, status);
       await reload();
     } catch (err: any) {
-      setError(err?.message || "Failed to update subtask status");
+      setActionError(err?.message || "Failed to update subtask status");
     }
   };
 
@@ -445,8 +446,13 @@ export default function TaskDetailsPage() {
                     value={task.difficultyGrade ?? ""}
                     onChange={async (e) => {
                       const val = e.target.value || null;
-                      await tasksApi.update(task.id, { difficultyGrade: val });
-                      await reload();
+                      setActionError(null);
+                      try {
+                        await tasksApi.update(task.id, { difficultyGrade: val });
+                        await reload();
+                      } catch (err: any) {
+                        setActionError(err?.message || "Failed to change the difficulty");
+                      }
                     }}
                     className="mt-0.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-sm text-slate-800"
                   >
