@@ -16,7 +16,8 @@ import { AnnouncementsService } from "./announcements.service";
 const announcementSchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().min(1),
-  audience: z.enum(["ALL", "SUB_ADMINS", "EMPLOYEES", "TEAM"]).optional(),
+  // TEAM is set by the service for Sub-Admins; an Admin has no team.
+  audience: z.enum(["ALL", "SUB_ADMINS", "EMPLOYEES"]).optional(),
   priority: z.enum(["LOW", "NORMAL", "HIGH"]).optional(),
   publishAt: z.string().datetime().optional(),
   expiresAt: z.string().datetime().optional().nullable(),

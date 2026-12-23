@@ -13,7 +13,7 @@ export function WorkloadPanel({ data, loading }: WorkloadPanelProps) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Users className="h-4 w-4 text-primary-600" />
+          <Users className="h-4 w-4 text-primary" />
           Workload
         </CardTitle>
       </CardHeader>
@@ -23,12 +23,12 @@ export function WorkloadPanel({ data, loading }: WorkloadPanelProps) {
             {Array.from({ length: 3 }).map((_, i) => (
               <div
                 key={i}
-                className="h-14 animate-pulse rounded-lg border border-slate-100 bg-slate-50"
+                className="h-14 animate-pulse rounded-lg border border-line bg-subtle"
               />
             ))}
           </div>
         ) : !data || data.employees.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-400">
+          <p className="py-6 text-center text-sm text-muted">
             No workload data for this range.
           </p>
         ) : (
@@ -36,10 +36,10 @@ export function WorkloadPanel({ data, loading }: WorkloadPanelProps) {
             {data.employees.map((employee) => (
               <li
                 key={employee.userId}
-                className="rounded-lg border border-slate-100 p-3"
+                className="rounded-lg border border-line p-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-medium text-slate-800">
+                  <span className="truncate text-sm font-medium text-ink">
                     {employee.email}
                   </span>
                   {employee.overloaded ? (
@@ -48,7 +48,7 @@ export function WorkloadPanel({ data, loading }: WorkloadPanelProps) {
                     <Badge variant="success">OK</Badge>
                   )}
                 </div>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                   <span>{employee.openTasks} open task(s)</span>
                   <span>{employee.effortHours}h estimated</span>
                   {employee.peakDay ? (
@@ -58,7 +58,7 @@ export function WorkloadPanel({ data, loading }: WorkloadPanelProps) {
                     </span>
                   ) : null}
                   {employee.overlapping.length > 0 ? (
-                    <span className="text-amber-600">
+                    <span className="text-warning">
                       {employee.overlapping.length} overlap(s)
                     </span>
                   ) : null}

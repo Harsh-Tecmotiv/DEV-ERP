@@ -1,12 +1,8 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import * as ExcelJS from "exceljs";
+import { orgClock } from "../common/org-time";
 import { PrismaService } from "../prisma/prisma.service";
-import {
-  DailyReportStatus,
-  ReportExportType,
-  Role,
-  TaskStatus,
-} from "@erp/shared";
+import { ReportExportType, ProjectStatus, Role, TaskStatus, todayIn, zonedDayStart } from "@erp/shared";
 import { ReportFilters, ReportsService } from "./reports.service";
 
 export const EXPORT_BATCH_SIZE = 500;
@@ -26,8 +22,8 @@ interface ExportColumn {
   numFmt?: string;
 }
 
-const DATE = "yyyy-mm-dd";
-const DATETIME = "yyyy-mm-dd hh:mm";
+const DATE = "dd mmm yyyy";
+const DATETIME = "dd mmm yyyy hh:mm";
 
 const EMPLOYEE_COLUMNS: ExportColumn[] = [
   { header: "Employee ID", key: "employeeId", width: 14 },
@@ -43,80 +39,91 @@ const EMPLOYEE_COLUMNS: ExportColumn[] = [
   { header: "Created At", key: "createdAt", width: 20, numFmt: DATETIME },
 ];
 
-const TASK_COLUMNS: ExportColumn[] = [
-  { header: "Task ID", key: "taskIdentifier", width: 14 },
-  { header: "Title", key: "title", width: 36 },
-  { header: "Description", key: "description", width: 40 },
+const SUMMARY_COLUMNS: ExportColumn[] = [
+  { header: "Person", key: "person", width: 24 },
+  { header: "Email", key: "email", width: 30 },
+  { header: "Completed", key: "completed", width: 13 },
+  { header: "In progress", key: "inProgress", width: 13 },
+  { header: "Not started", key: "notStarted", width: 13 },
+  { header: "Blocked", key: "blocked", width: 11 },
+  { header: "Overdue", key: "overdue", width: 11 },
+];
+
+const WORK_COLUMNS: ExportColumn[] = [
+  { header: "Person", key: "person", width: 24 },
+  { header: "Project", key: "project", width: 24 },
+  { header: "Task", key: "task", width: 40 },
+  { header: "Subtask", key: "subtask", width: 34 },
+  { header: "Priority", key: "priority", width: 11 },
+];
+
+const DONE_COLUMNS: ExportColumn[] = [
+  ...WORK_COLUMNS,
+  { header: "Completed on", key: "completedAt", width: 16, numFmt: DATE },
+  { header: "Due date", key: "dueDate", width: 16, numFmt: DATE },
+  { header: "Finished late", key: "late", width: 15 },
+];
+
+const OPEN_COLUMNS: ExportColumn[] = [
+  ...WORK_COLUMNS,
   { header: "Status", key: "status", width: 14 },
-  { header: "Priority", key: "priority", width: 10 },
-  { header: "Assignee", key: "assignee", width: 28 },
-  { header: "Created By", key: "createdBy", width: 28 },
-  { header: "Due Date", key: "dueDate", width: 14, numFmt: DATE },
-  { header: "Start Date", key: "startDate", width: 14, numFmt: DATE },
-  { header: "Completed At", key: "completedAt", width: 20, numFmt: DATETIME },
-  { header: "Estimated Effort (h)", key: "estimatedEffort", width: 18 },
-  { header: "Blocker Reason", key: "blockerReason", width: 32 },
-  { header: "Blocked By Person", key: "blockedByPerson", width: 24 },
-  { header: "Created At", key: "createdAt", width: 20, numFmt: DATETIME },
+  { header: "Due date", key: "dueDate", width: 16, numFmt: DATE },
+  { header: "Overdue", key: "overdue", width: 11 },
+  { header: "Latest comment", key: "comment", width: 50 },
+  { header: "Commented on", key: "commentedAt", width: 16, numFmt: DATE },
 ];
 
-const DAILY_REPORT_COLUMNS: ExportColumn[] = [
-  { header: "Report ID", key: "id", width: 38 },
-  { header: "Employee", key: "employee", width: 28 },
-  { header: "Date", key: "date", width: 14, numFmt: DATE },
-  { header: "Status", key: "status", width: 12 },
-  { header: "Submitted At", key: "submittedAt", width: 20, numFmt: DATETIME },
-  { header: "Tasks Worked On", key: "tasksWorkedOn", width: 30 },
-  { header: "Completed Work", key: "completedWork", width: 30 },
-  { header: "In Progress", key: "workInProgress", width: 30 },
-  { header: "Pending Work", key: "pendingWork", width: 30 },
-  { header: "Blockers", key: "blockers", width: 30 },
-  { header: "Planned Work", key: "plannedWork", width: 30 },
-  { header: "Review Comment", key: "reviewComment", width: 30 },
-  { header: "Reviewed By", key: "reviewedBy", width: 28 },
-  { header: "Reviewed At", key: "reviewedAt", width: 20, numFmt: DATETIME },
+const BLOCKER_COLUMNS: ExportColumn[] = [
+  { header: "Person", key: "person", width: 24 },
+  { header: "Project", key: "project", width: 24 },
+  { header: "Task", key: "task", width: 40 },
+  { header: "Subtask", key: "subtask", width: 34 },
+  { header: "Reason", key: "reason", width: 46 },
+  { header: "Waiting on", key: "waitingOn", width: 24 },
+  { header: "Blocked since", key: "since", width: 16, numFmt: DATE },
+  { header: "Cleared on", key: "cleared", width: 16, numFmt: DATE },
+  { header: "Days blocked", key: "days", width: 14 },
 ];
 
-const BLOCKED_TASK_COLUMNS: ExportColumn[] = [
-  { header: "Task ID", key: "taskIdentifier", width: 14 },
-  { header: "Title", key: "title", width: 36 },
-  { header: "Assignee", key: "assignee", width: 28 },
-  { header: "Reason", key: "reason", width: 40 },
-  { header: "Blocked By Person", key: "blockedByPerson", width: 24 },
-  { header: "Blocker Description", key: "blockerDescription", width: 40 },
-  { header: "Blocked Since", key: "blockedSince", width: 20, numFmt: DATETIME },
-  { header: "Resolved", key: "resolved", width: 10 },
-];
-
-const TEAM_PROGRESS_COLUMNS: ExportColumn[] = [
-  { header: "Employee", key: "email", width: 28 },
-  { header: "Assigned", key: "assigned", width: 10 },
-  { header: "Completed", key: "completed", width: 10 },
-  { header: "Pending", key: "pending", width: 10 },
-  { header: "Blocked", key: "blocked", width: 10 },
-  { header: "Overdue", key: "overdue", width: 10 },
-  { header: "Effort Hours", key: "effortHours", width: 14 },
-  { header: "Reports Submitted", key: "reportsSubmitted", width: 18 },
-  { header: "Reports Draft", key: "reportsDraft", width: 14 },
-  { header: "Compliance %", key: "complianceRate", width: 14 },
-];
-
-const DATE_SUMMARY_COLUMNS: ExportColumn[] = [
-  { header: "Date", key: "date", width: 14 },
-  { header: "Tasks Created", key: "created", width: 14 },
-  { header: "Tasks Completed", key: "completed", width: 16 },
-  { header: "Reports Submitted", key: "submitted", width: 18 },
-  { header: "Reports Draft", key: "draft", width: 14 },
-];
-
-const SHEET_NAMES: Record<ReportExportType, string> = {
-  employees: "Employees",
-  tasks: "Tasks",
-  "daily-reports": "Daily Reports",
-  "blocked-tasks": "Blocked Tasks",
-  "team-progress": "Team Progress",
-  "date-summaries": "Date Summary",
+const STATUS_LABELS: Record<string, string> = {
+  TODO: "Not started",
+  IN_PROGRESS: "In progress",
+  BLOCKED: "Blocked",
+  COMPLETED: "Completed",
 };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Users have no name field, so "jane.doe@x.com" reads as "Jane Doe". */
+function personName(email: string): string {
+  return email
+    .split("@")[0]
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+const titleCase = (value: string) =>
+  value ? value[0] + value.slice(1).toLowerCase() : "";
+
+const toDate = (value: Date | string | null | undefined) =>
+  value ? new Date(value) : null;
+
+/** A task or a subtask, flattened to what the report shows. */
+interface WorkItem {
+  assigneeId: string;
+  email: string;
+  project: string;
+  task: string;
+  subtask: string | null;
+  priority: string;
+  status: string;
+  dueDate: Date | null;
+  completedAt: Date | null;
+  comment: string | null;
+  commentedAt: Date | null;
+}
 
 @Injectable()
 export class ExportService {
@@ -125,13 +132,10 @@ export class ExportService {
     private readonly reportsService: ReportsService,
   ) {}
 
-  /** Employees cannot export organization or team level records. */
-  assertCanExport(type: ReportExportType, currentUser: CurrentUser): void {
-    const managerOnly =
-      type === ReportExportType.EMPLOYEES ||
-      type === ReportExportType.TEAM_PROGRESS;
-    if (managerOnly && currentUser.role === Role.EMPLOYEE) {
-      throw new ForbiddenException("You cannot export this report");
+  /** Exports are for managers; Sub-Admins are limited to their own team. */
+  assertCanExport(currentUser: CurrentUser): void {
+    if (currentUser.role === Role.EMPLOYEE) {
+      throw new ForbiddenException("You cannot export reports");
     }
   }
 
@@ -161,55 +165,45 @@ export class ExportService {
   ): ExcelJS.Worksheet {
     const sheet = workbook.addWorksheet(name, {
       views: [{ state: "frozen", ySplit: 1 }],
+      pageSetup: { orientation: "landscape", fitToPage: true, fitToHeight: 0 },
     });
     sheet.columns = columns.map((column) => ({
       header: column.header,
       key: column.key,
       width: column.width,
-      ...(column.numFmt ? { style: { numFmt: column.numFmt } } : {}),
+      style: {
+        alignment: { vertical: "top", wrapText: true },
+        ...(column.numFmt ? { numFmt: column.numFmt } : {}),
+      },
     }));
+    sheet.autoFilter = {
+      from: { row: 1, column: 1 },
+      to: { row: 1, column: columns.length },
+    };
 
     const header = sheet.getRow(1);
     header.font = { bold: true, color: { argb: "FFFFFFFF" } };
     header.fill = {
       type: "pattern",
       pattern: "solid",
-      fgColor: { argb: "FF0F172A" },
+      fgColor: { argb: "FF334155" },
     };
     header.alignment = { vertical: "middle" };
-    header.height = 20;
+    header.height = 22;
     header.commit();
 
     return sheet;
   }
 
-  private applyDateFilter(where: any, filters: ReportFilters): void {
-    const start = filters.startDate
-      ? this.reportsService.normalizeDate(filters.startDate)
-      : undefined;
-    const end = filters.endDate
-      ? this.reportsService.normalizeDate(filters.endDate)
-      : undefined;
-    const endExclusive = end
-      ? new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1)
-      : undefined;
-    if (!start && !endExclusive) return;
-
-    const range: any = {};
-    if (start) range.gte = start;
-    if (endExclusive) range.lt = endExclusive;
-
-    where.AND = [
-      ...(where.AND ?? []),
-      {
-        OR: [
-          { dueDate: range },
-          { startDate: range },
-          { completedAt: range },
-          { createdAt: range },
-        ],
-      },
-    ];
+  private async writeSheet(
+    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
+    name: string,
+    columns: ExportColumn[],
+    rows: Record<string, unknown>[],
+  ): Promise<void> {
+    const sheet = this.createSheet(workbook, name, columns);
+    for (const row of rows) sheet.addRow(row).commit();
+    await sheet.commit();
   }
 
   async writeExport(
@@ -218,7 +212,7 @@ export class ExportService {
     filters: ReportFilters,
     stream: NodeJS.WritableStream,
   ): Promise<{ rows: number }> {
-    this.assertCanExport(type, currentUser);
+    this.assertCanExport(currentUser);
 
     const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
       stream: stream as any,
@@ -226,30 +220,237 @@ export class ExportService {
       useSharedStrings: false,
     });
 
-    let rows = 0;
-    switch (type) {
-      case ReportExportType.EMPLOYEES:
-        rows = await this.writeEmployees(workbook, currentUser, filters);
-        break;
-      case ReportExportType.TASKS:
-        rows = await this.writeTasks(workbook, currentUser, filters);
-        break;
-      case ReportExportType.DAILY_REPORTS:
-        rows = await this.writeDailyReports(workbook, currentUser, filters);
-        break;
-      case ReportExportType.BLOCKED_TASKS:
-        rows = await this.writeBlockedTasks(workbook, currentUser, filters);
-        break;
-      case ReportExportType.TEAM_PROGRESS:
-        rows = await this.writeTeamProgress(workbook, currentUser, filters);
-        break;
-      case ReportExportType.DATE_SUMMARIES:
-        rows = await this.writeDateSummaries(workbook, currentUser, filters);
-        break;
-    }
+    const rows =
+      type === ReportExportType.EMPLOYEES
+        ? await this.writeEmployees(workbook, currentUser, filters)
+        : await this.writeWorkReport(workbook, currentUser, filters);
 
     await workbook.commit();
     return { rows };
+  }
+
+  private async writeWorkReport(
+    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
+    currentUser: CurrentUser,
+    filters: ReportFilters,
+  ): Promise<number> {
+    const { employeeIds } = await this.reportsService.resolveScope(
+      currentUser,
+      filters,
+    );
+    const { timeZone, today } = await orgClock(this.prisma);
+    const { start, end } = this.reportsService.resolveRange(filters, today);
+    const from = zonedDayStart(start, timeZone);
+    const to = zonedDayStart(end, timeZone);
+    // The organisation's calendar day on which something happened
+    const dayOf = (value: Date | string | null | undefined) => {
+      const instant = toDate(value);
+      return instant ? todayIn(timeZone, instant) : null;
+    };
+
+    const assigned = employeeIds ? { assigneeId: { in: employeeIds } } : {};
+    const liveProject = { status: { not: ProjectStatus.ARCHIVED } };
+    const priority = filters.priority ? { priority: filters.priority } : {};
+    // Finished inside the period, or still open and already existing by its end.
+    const inPeriod = {
+      OR: [
+        { completedAt: { gte: from, lt: to } },
+        { status: { not: TaskStatus.COMPLETED }, createdAt: { lt: to } },
+      ],
+    };
+    const person = { select: { email: true } };
+    const latestComment = {
+      orderBy: { createdAt: "desc" as const },
+      take: 1,
+      select: { content: true, createdAt: true },
+    };
+    const itemWhere = { ...assigned, ...priority, ...inPeriod, assignee: { isActive: true } };
+
+    const [tasks, subtasks, blockers, members] = await Promise.all([
+      this.prisma.task.findMany({
+        where: { ...itemWhere, project: liveProject } as any,
+        include: {
+          assignee: person,
+          project: { select: { name: true } },
+          comments: latestComment,
+        },
+        orderBy: { dueDate: "asc" },
+        take: EXPORT_MAX_ROWS,
+      }),
+      this.prisma.subtask.findMany({
+        where: { ...itemWhere, task: { project: liveProject } } as any,
+        include: {
+          assignee: person,
+          task: { select: { title: true, project: { select: { name: true } } } },
+          comments: latestComment,
+        },
+        orderBy: { dueDate: "asc" },
+        take: EXPORT_MAX_ROWS,
+      }),
+      this.prisma.taskBlocker.findMany({
+        where: {
+          blockedDate: { lt: to },
+          OR: [{ resolvedDate: null }, { resolvedDate: { gte: from } }],
+          task: {
+            ...assigned,
+            ...priority,
+            assignee: { isActive: true },
+            project: liveProject,
+          },
+        } as any,
+        include: {
+          task: {
+            select: {
+              title: true,
+              assigneeId: true,
+              assignee: person,
+              project: { select: { name: true } },
+            },
+          },
+        },
+        orderBy: { blockedDate: "asc" },
+        take: EXPORT_MAX_ROWS,
+      }),
+      this.prisma.user.findMany({
+        where: {
+          isActive: true,
+          ...(employeeIds
+            ? { id: { in: employeeIds } }
+            : { role: { in: [Role.SUB_ADMIN, Role.EMPLOYEE] } }),
+        },
+        select: { id: true, email: true },
+      }),
+    ]);
+
+    const toItem = (
+      row: any,
+      project: string,
+      task: string,
+      subtask: string | null,
+    ): WorkItem => ({
+      assigneeId: row.assigneeId,
+      email: row.assignee?.email ?? "",
+      project,
+      task,
+      subtask,
+      priority: titleCase(row.priority),
+      status: row.status,
+      dueDate: toDate(row.dueDate),
+      completedAt: dayOf(row.completedAt),
+      comment: row.comments?.[0]?.content ?? null,
+      commentedAt: dayOf(row.comments?.[0]?.createdAt),
+    });
+    const items: WorkItem[] = [
+      ...tasks.map((t: any) => toItem(t, t.project?.name ?? "", t.title, null)),
+      ...subtasks.map((s: any) =>
+        toItem(s, s.task?.project?.name ?? "", s.task?.title ?? "", s.title),
+      ),
+    ];
+    const done = items.filter((i) => i.status === TaskStatus.COMPLETED);
+    const open = items.filter((i) => i.status !== TaskStatus.COMPLETED);
+    const isOverdue = (i: WorkItem) => !!i.dueDate && i.dueDate < today;
+
+    const byPersonThen = <T extends { person: string }>(rows: T[]) =>
+      rows.sort((a, b) => a.person.localeCompare(b.person));
+
+    const people = new Map<string, string>(members.map((m) => [m.id, m.email]));
+    for (const item of items) people.set(item.assigneeId, item.email);
+
+    await this.writeSheet(
+      workbook,
+      "Summary",
+      SUMMARY_COLUMNS,
+      byPersonThen(
+        [...people].map(([id, email]) => {
+          const mine = open.filter((i) => i.assigneeId === id);
+          const count = (status: string) =>
+            mine.filter((i) => i.status === status).length;
+          return {
+            person: personName(email),
+            email,
+            completed: done.filter((i) => i.assigneeId === id).length,
+            inProgress: count(TaskStatus.IN_PROGRESS),
+            notStarted: count(TaskStatus.TODO),
+            blocked: count(TaskStatus.BLOCKED),
+            overdue: mine.filter(isOverdue).length,
+          };
+        }),
+      ),
+    );
+
+    const base = (i: WorkItem) => ({
+      person: personName(i.email),
+      project: i.project,
+      task: i.task,
+      subtask: i.subtask,
+      priority: i.priority,
+    });
+
+    await this.writeSheet(
+      workbook,
+      "Work done",
+      DONE_COLUMNS,
+      byPersonThen(
+        done.map((i) => ({
+          ...base(i),
+          completedAt: i.completedAt,
+          dueDate: i.dueDate,
+          late:
+            i.dueDate && i.completedAt
+              ? i.completedAt > i.dueDate
+                ? "Yes"
+                : "No"
+              : null,
+        })),
+      ),
+    );
+
+    await this.writeSheet(
+      workbook,
+      "Still open",
+      OPEN_COLUMNS,
+      byPersonThen(
+        open.map((i) => ({
+          ...base(i),
+          status: STATUS_LABELS[i.status] ?? i.status,
+          dueDate: i.dueDate,
+          overdue: isOverdue(i) ? "Yes" : "No",
+          comment: i.comment,
+          commentedAt: i.commentedAt,
+        })),
+      ),
+    );
+
+    const now = Date.now();
+    await this.writeSheet(workbook, "Blockers", BLOCKER_COLUMNS, [
+      ...blockers.map((b: any) => ({
+        person: personName(b.task.assignee?.email ?? ""),
+        project: b.task.project?.name ?? "",
+        task: b.task.title,
+        subtask: null,
+        reason: b.reason,
+        waitingOn: b.blockedByPerson,
+        since: dayOf(b.blockedDate),
+        cleared: dayOf(b.resolvedDate),
+        days: Math.floor(
+          ((toDate(b.resolvedDate)?.getTime() ?? now) -
+            new Date(b.blockedDate).getTime()) /
+            DAY_MS,
+        ),
+      })),
+      // Subtasks can be marked blocked but carry no blocker record.
+      ...open
+        .filter((i) => i.subtask && i.status === TaskStatus.BLOCKED)
+        .map((i) => ({
+          person: personName(i.email),
+          project: i.project,
+          task: i.task,
+          subtask: i.subtask,
+          reason: i.comment,
+        })),
+    ]);
+
+    return items.length;
   }
 
   private async writeEmployees(
@@ -261,7 +462,7 @@ export class ExportService {
       currentUser,
       filters,
     );
-    const sheet = this.createSheet(workbook, SHEET_NAMES.employees, EMPLOYEE_COLUMNS);
+    const sheet = this.createSheet(workbook, "Employees", EMPLOYEE_COLUMNS);
 
     const count = await this.streamPages(
       (skip, take) =>
@@ -317,308 +518,5 @@ export class ExportService {
 
     await sheet.commit();
     return count;
-  }
-
-  private async writeTasks(
-    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
-    currentUser: CurrentUser,
-    filters: ReportFilters,
-  ): Promise<number> {
-    const { taskWhere } = await this.reportsService.resolveScope(
-      currentUser,
-      filters,
-    );
-    const where: any = { ...taskWhere };
-    if (filters.status) where.status = filters.status;
-    if (filters.priority) where.priority = filters.priority;
-    this.applyDateFilter(where, filters);
-
-    const sheet = this.createSheet(workbook, SHEET_NAMES.tasks, TASK_COLUMNS);
-
-    const count = await this.streamPages(
-      (skip, take) =>
-        this.prisma.task.findMany({
-          where,
-          include: {
-            assignee: { select: { email: true } },
-            createdBy: { select: { email: true } },
-            blockers: {
-              where: { resolvedDate: null },
-              orderBy: { blockedDate: "desc" },
-              take: 1,
-            },
-          },
-          orderBy: { createdAt: "desc" },
-          skip,
-          take,
-        }),
-      (task) => {
-        const activeBlocker = task.blockers?.[0];
-        sheet
-          .addRow({
-            taskIdentifier: task.taskIdentifier,
-            title: task.title,
-            description: task.description ?? null,
-            status: task.status,
-            priority: task.priority,
-            assignee: task.assignee?.email ?? null,
-            createdBy: task.createdBy?.email ?? null,
-            dueDate: task.dueDate ? new Date(task.dueDate) : null,
-            startDate: task.startDate ? new Date(task.startDate) : null,
-            completedAt: task.completedAt ? new Date(task.completedAt) : null,
-            estimatedEffort: task.estimatedEffort
-              ? Number(task.estimatedEffort)
-              : null,
-            blockerReason: activeBlocker?.reason ?? null,
-            blockedByPerson: activeBlocker?.blockedByPerson ?? null,
-            createdAt: new Date(task.createdAt),
-          })
-          .commit();
-      },
-    );
-
-    await sheet.commit();
-    return count;
-  }
-
-  private async writeDailyReports(
-    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
-    currentUser: CurrentUser,
-    filters: ReportFilters,
-  ): Promise<number> {
-    const { employeeIds } = await this.reportsService.resolveScope(
-      currentUser,
-      filters,
-    );
-    const where: any = {};
-    if (employeeIds) where.userId = { in: employeeIds };
-    if (
-      filters.status &&
-      Object.values(DailyReportStatus).includes(
-        filters.status as DailyReportStatus,
-      )
-    ) {
-      where.status = filters.status;
-    }
-
-    const start = filters.startDate
-      ? this.reportsService.normalizeDate(filters.startDate)
-      : undefined;
-    const end = filters.endDate
-      ? this.reportsService.normalizeDate(filters.endDate)
-      : undefined;
-    const endExclusive = end
-      ? new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1)
-      : undefined;
-    if (start || endExclusive) {
-      where.reportDate = {
-        ...(start ? { gte: start } : {}),
-        ...(endExclusive ? { lt: endExclusive } : {}),
-      };
-    }
-
-    const sheet = this.createSheet(
-      workbook,
-      SHEET_NAMES["daily-reports"],
-      DAILY_REPORT_COLUMNS,
-    );
-
-    const count = await this.streamPages(
-      (skip, take) =>
-        this.prisma.dailyReport.findMany({
-          where,
-          include: {
-            user: { select: { email: true } },
-            reviewedBy: { select: { email: true } },
-          },
-          orderBy: { reportDate: "desc" },
-          skip,
-          take,
-        }),
-      (report) => {
-        sheet
-          .addRow({
-            id: report.id,
-            employee: report.user?.email ?? null,
-            date: new Date(report.reportDate),
-            status: report.status,
-            submittedAt: report.submittedAt
-              ? new Date(report.submittedAt)
-              : null,
-            tasksWorkedOn: report.tasksWorkedOn ?? null,
-            completedWork: report.completedWork ?? null,
-            workInProgress: report.workInProgress ?? null,
-            pendingWork: report.pendingWork ?? null,
-            blockers: report.blockers ?? null,
-            plannedWork: report.plannedWork ?? null,
-            reviewComment: report.reviewComment ?? null,
-            reviewedBy: report.reviewedBy?.email ?? null,
-            reviewedAt: report.reviewedAt ? new Date(report.reviewedAt) : null,
-          })
-          .commit();
-      },
-    );
-
-    await sheet.commit();
-    return count;
-  }
-
-  private async writeBlockedTasks(
-    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
-    currentUser: CurrentUser,
-    filters: ReportFilters,
-  ): Promise<number> {
-    const { taskWhere } = await this.reportsService.resolveScope(
-      currentUser,
-      filters,
-    );
-    const where: any = { ...taskWhere, status: TaskStatus.BLOCKED };
-    if (filters.priority) where.priority = filters.priority;
-    this.applyDateFilter(where, filters);
-
-    const sheet = this.createSheet(
-      workbook,
-      SHEET_NAMES["blocked-tasks"],
-      BLOCKED_TASK_COLUMNS,
-    );
-
-    const count = await this.streamPages(
-      (skip, take) =>
-        this.prisma.task.findMany({
-          where,
-          include: {
-            assignee: { select: { email: true } },
-            blockers: {
-              orderBy: { blockedDate: "desc" },
-              take: 1,
-            },
-          },
-          orderBy: { updatedAt: "desc" },
-          skip,
-          take,
-        }),
-      (task) => {
-        const blocker = task.blockers[0];
-        sheet
-          .addRow({
-            taskIdentifier: task.taskIdentifier,
-            title: task.title,
-            assignee: task.assignee?.email ?? null,
-            reason: blocker?.reason ?? null,
-            blockedByPerson: blocker?.blockedByPerson ?? null,
-            blockerDescription: blocker?.description ?? null,
-            blockedSince: blocker?.blockedDate
-              ? new Date(blocker.blockedDate)
-              : null,
-            resolved: blocker?.resolvedDate ? "Yes" : "No",
-          })
-          .commit();
-      },
-    );
-
-    await sheet.commit();
-    return count;
-  }
-
-  private async writeTeamProgress(
-    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
-    currentUser: CurrentUser,
-    filters: ReportFilters,
-  ): Promise<number> {
-    const overview = await this.reportsService.getOverview(
-      currentUser,
-      currentUser.role === Role.ADMIN ? "org" : "team",
-      filters,
-    );
-
-    const sheet = this.createSheet(
-      workbook,
-      SHEET_NAMES["team-progress"],
-      TEAM_PROGRESS_COLUMNS,
-    );
-    for (const row of overview.employees) {
-      sheet
-        .addRow({
-          email: row.email,
-          assigned: row.assigned,
-          completed: row.completed,
-          pending: row.pending,
-          blocked: row.blocked,
-          overdue: row.overdue,
-          effortHours: row.effortHours,
-          reportsSubmitted: row.reportsSubmitted,
-          reportsDraft: row.reportsDraft,
-          complianceRate: row.complianceRate,
-        })
-        .commit();
-    }
-
-    await sheet.commit();
-    return overview.employees.length;
-  }
-
-  private async writeDateSummaries(
-    workbook: ExcelJS.stream.xlsx.WorkbookWriter,
-    currentUser: CurrentUser,
-    filters: ReportFilters,
-  ): Promise<number> {
-    const scope =
-      currentUser.role === Role.ADMIN
-        ? "org"
-        : currentUser.role === Role.SUB_ADMIN
-          ? "team"
-          : "me";
-    const overview = await this.reportsService.getOverview(
-      currentUser,
-      scope,
-      filters,
-    );
-
-    const byDate = new Map<
-      string,
-      {
-        date: string;
-        created: number;
-        completed: number;
-        submitted: number;
-        draft: number;
-      }
-    >();
-    for (const row of overview.completionTrend) {
-      byDate.set(row.date, {
-        date: row.date,
-        created: row.created,
-        completed: row.completed,
-        submitted: 0,
-        draft: 0,
-      });
-    }
-    for (const row of overview.reportTrend) {
-      const current = byDate.get(row.date) ?? {
-        date: row.date,
-        created: 0,
-        completed: 0,
-        submitted: 0,
-        draft: 0,
-      };
-      current.submitted = row.submitted;
-      current.draft = row.draft;
-      byDate.set(row.date, current);
-    }
-
-    const sheet = this.createSheet(
-      workbook,
-      SHEET_NAMES["date-summaries"],
-      DATE_SUMMARY_COLUMNS,
-    );
-    const rows = [...byDate.values()].sort((a, b) =>
-      a.date.localeCompare(b.date),
-    );
-    for (const row of rows) {
-      sheet.addRow(row).commit();
-    }
-
-    await sheet.commit();
-    return rows.length;
   }
 }

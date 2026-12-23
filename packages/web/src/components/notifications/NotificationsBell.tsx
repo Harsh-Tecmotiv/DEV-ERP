@@ -10,7 +10,6 @@ import { toast } from "@/components/ui/toaster";
 const CATEGORIES = [
   { value: "ALL", label: "All" },
   { value: "TASK", label: "Tasks" },
-  { value: "REPORT", label: "Reports" },
   { value: "BLOCKER", label: "Blockers" },
   { value: "ANNOUNCEMENT", label: "Announcements" },
 ];
@@ -99,32 +98,32 @@ export function NotificationsBell() {
     <div ref={containerRef} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="relative p-2 text-slate-600 hover:text-slate-900"
+        className="relative p-2 text-ink-soft hover:text-ink"
         aria-label="Notifications"
         aria-expanded={open}
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-semibold flex items-center justify-center">
+          <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-danger text-on-accent text-[10px] font-semibold flex items-center justify-center">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[22rem] sm:w-96 max-w-[calc(100vw-1rem)] z-50 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+        <div className="absolute right-0 mt-2 w-[22rem] sm:w-96 max-w-[calc(100vw-1rem)] z-50 rounded-xl border border-line bg-surface shadow-xl overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-line">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold text-slate-900">Notifications</h3>
+              <h3 className="text-sm font-semibold text-ink">Notifications</h3>
               {!connected && (
                 <span title="Live updates disconnected - polling">
-                  <WifiOff className="h-3.5 w-3.5 text-amber-500" />
+                  <WifiOff className="h-3.5 w-3.5 text-warning" />
                 </span>
               )}
             </div>
             <div className="flex items-center gap-2">
               <button
-                className="text-xs text-primary-600 hover:underline disabled:text-slate-300"
+                className="text-xs text-primary hover:underline disabled:text-muted"
                 onClick={() => void markAllRead()}
                 disabled={unreadCount === 0}
               >
@@ -135,22 +134,22 @@ export function NotificationsBell() {
                 type="button"
                 aria-label="Close notifications"
                 onClick={() => setOpen(false)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded p-1 text-muted hover:bg-subtle hover:text-ink-soft"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-            <div className="flex gap-1 px-3 py-2 border-b border-slate-100 overflow-x-auto">
+            <div className="flex gap-1 px-3 py-2 border-b border-line overflow-x-auto">
               {CATEGORIES.map((c) => (
                 <button
                   key={c.value}
                   onClick={() => setCategory(c.value)}
                   className={`px-2.5 py-1 rounded-full text-xs whitespace-nowrap ${
                     category === c.value
-                      ? "bg-slate-900 text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      ? "bg-ink text-on-accent"
+                      : "bg-subtle text-ink-soft hover:bg-sunken"
                   }`}
                 >
                   {c.label}
@@ -160,7 +159,7 @@ export function NotificationsBell() {
 
             <div className="max-h-80 overflow-y-auto">
               {visible.length === 0 ? (
-                <div className="px-4 py-10 text-center text-sm text-slate-400">
+                <div className="px-4 py-10 text-center text-sm text-muted">
                   No notifications
                 </div>
               ) : (
@@ -168,23 +167,23 @@ export function NotificationsBell() {
                   <button
                     key={item.id}
                     onClick={() => void handleOpen(item)}
-                    className={`w-full text-left px-4 py-3 border-b border-slate-50 hover:bg-slate-50 ${
-                      item.read ? "" : "bg-blue-50/60"
+                    className={`w-full text-left px-4 py-3 border-b border-line hover:bg-subtle ${
+                      item.read ? "" : "bg-info-soft"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-medium text-slate-900">
+                      <p className="text-sm font-medium text-ink">
                         {item.title}
                       </p>
                       {!item.read && (
-                        <span className="mt-1.5 w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+                        <span className="mt-1.5 w-2 h-2 rounded-full bg-info shrink-0" />
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
+                    <p className="text-xs text-muted mt-0.5 line-clamp-2">
                       {item.content}
                     </p>
                     <div className="mt-1 flex items-center gap-2">
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[10px] text-muted">
                         {timeAgo(item.createdAt)}
                       </span>
                       {item.category !== "SYSTEM" && (
@@ -198,10 +197,10 @@ export function NotificationsBell() {
               )}
             </div>
 
-            <div className="px-4 py-3 border-t border-slate-100 space-y-2">
+            <div className="px-4 py-3 border-t border-line space-y-2">
               {pushState === "subscribed" ? (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-muted">
                     Browser notifications are on.
                   </span>
                   <Button size="sm" variant="ghost" onClick={() => void disablePush()}>
@@ -209,13 +208,13 @@ export function NotificationsBell() {
                   </Button>
                 </div>
               ) : pushState === "denied" ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted">
                   Browser notifications are blocked. Allow them in your browser
                   settings to receive alerts when this tab is closed.
                 </p>
               ) : pushState === "unsupported" ? null : (
                 <div className="space-y-1.5">
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted">
                     Get alerts even when this tab is closed.
                   </p>
                   <Button
@@ -234,7 +233,7 @@ export function NotificationsBell() {
                   setOpen(false);
                   navigate("/notifications");
                 }}
-                className="w-full text-center text-xs text-primary-600 hover:underline"
+                className="w-full text-center text-xs text-primary hover:underline"
               >
                 View notification history
               </button>

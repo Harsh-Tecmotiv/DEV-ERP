@@ -30,12 +30,6 @@ enum TaskPriority {
   CRITICAL
 }
 
-enum DailyReportStatus {
-  DRAFT
-  SUBMITTED
-  REVIEWED
-}
-
 enum EventVisibility {
   PERSONAL
   TEAM
@@ -74,6 +68,7 @@ model User {
   role              Role      @default(EMPLOYEE)
   isActive          Boolean   @default(true)
   emailVerified     Boolean   @default(false)
+  mustChangePassword Boolean  @default(false) // temporary password still in use
   avatarUrl         String?
   notificationPreferences Json? // { email, inApp, push }
   invitedById       String?   @db.Uuid
@@ -93,8 +88,6 @@ model User {
   createdTasks      Task[]    @relation("TaskCreator")
   // Tasks assigned to this user
   assignedTasks     Task[]    @relation("TaskAssignee")
-  // Daily reports submitted by this user
-  dailyReports      DailyReport[]
   // Task attachments uploaded by this user
   taskAttachments   TaskAttachment[]
   // Task comments authored by this user
@@ -114,10 +107,6 @@ model User {
   auditLogs             AuditLog[] @relation("AuditActor")
   // Announcements authored by this user
   announcements         Announcement[] @relation("AnnouncementAuthor")
-  // Daily report reviews where this user is the reviewer (on ReportReview)
-  reportReviews         ReportReview[] @relation("ReportReviewReviewer")
-  // Daily reports this user reviewed (on DailyReport.reviewedBy)
-  dailyReportsReviewed  DailyReport[] @relation("DailyReportReviewer")
   // Calendar events created by this user
   calendarEvents        CalendarEvent[] @relation("CalendarEventCreator")
   // Projects owned, created, or joined
@@ -128,7 +117,6 @@ model User {
   createdSubtasks       Subtask[]       @relation("SubtaskCreator")
   assignedSubtasks      Subtask[]       @relation("SubtaskAssignee")
   subtaskComments       SubtaskComment[]
-  subtaskAttachments    SubtaskAttachment[]
   subtaskActivities     SubtaskActivity[]
 
   @@index([role, isActive])
@@ -177,7 +165,6 @@ model Project {
 
   members           ProjectMember[]
   tasks             Task[]
-  dailyReports      DailyReport[]
 
   @@index([status])
   @@index([ownerId])
@@ -232,7 +219,6 @@ model Task {
   comments       TaskComment[]
   activities     TaskActivity[]
   blockers       TaskBlocker[]    @relation("TaskBlocker")
-  dailyReports   DailyReport[]
 
   @@index([projectId])
   @@index([assigneeId, status])
@@ -268,30 +254,11 @@ model Subtask {
   updatedAt                    DateTime         @updatedAt
 
   comments                     SubtaskComment[]
-  attachments                  SubtaskAttachment[]
   activities                   SubtaskActivity[]
-  dailyReports                 DailyReport[]
 
   @@index([taskId, status])
   @@index([assigneeId, status])
   @@index([dueDate])
-}
-
-model SubtaskAttachment {
-  id           String   @id @default(uuid()) @db.Uuid
-  fileName     String
-  filePath     String
-  fileSize     Int
-  mimeType     String?
-  uploadedAt   DateTime @default(now())
-
-  subtaskId    String   @db.Uuid
-  subtask      Subtask  @relation(fields: [subtaskId], references: [id], onDelete: Cascade)
-
-  uploadedById String   @db.Uuid
-  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
-
-  @@index([subtaskId])
 }
 
 model SubtaskComment {
@@ -330,7 +297,7 @@ model SubtaskActivity {
 model TaskAttachment {
   id          String   @id @default(uuid()) @db.Uuid
   fileName    String
-  filePath    String
+  data        Bytes
   fileSize    Int
   mimeType    String?
   uploadedAt  DateTime @default(now())
@@ -425,68 +392,6 @@ model PushSubscription {
   user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
-}
-
-model DailyReport {
-  id            String             @id @default(uuid()) @db.Uuid
-  reportDate    DateTime           @default(now())
-  status        DailyReportStatus  @default(DRAFT)
-  submittedAt   DateTime?
-
-  // Detailed report fields
-  content         String?      // free-form summary (legacy)
-  hoursWorked     Decimal?     @db.Decimal(5, 2) // legacy
-  tasksWorkedOn   String?
-  completedWork   String?
-  workInProgress  String?
-  pendingWork     String?
-  blockers        String?
-  plannedWork     String?
-  attachments     Json?              // array of {fileName, filePath, fileSize, mimeType, uploadedAt}
-
-  // Review workflow
-  reviewComment String?
-  reviewedById  String?   @db.Uuid
-  reviewedBy    User?     @relation("DailyReportReviewer", fields: [reviewedById], references: [id])
-  reviewedAt    DateTime?
-  reviews       ReportReview[]
-
-  userId        String @db.Uuid
-  user          User   @relation(fields: [userId], references: [id])
-
-  projectId     String?  @db.Uuid
-  project       Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  taskId        String?  @db.Uuid
-  task          Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
-  subtaskId     String?  @db.Uuid
-  subtask       Subtask? @relation(fields: [subtaskId], references: [id], onDelete: SetNull)
-
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  @@index([userId, reportDate])
-  @@index([status])
-  @@index([projectId])
-  @@index([taskId])
-  @@index([subtaskId])
-  @@unique([userId, reportDate])
-}
-
-model ReportReview {
-  id          String   @id @default(uuid()) @db.Uuid
-  action      String   // SUBMITTED | REVIEWED | CLARIFICATION_REQUESTED
-  comment     String?
-  createdAt   DateTime @default(now())
-
-  dailyReportId String @db.Uuid
-  dailyReport   DailyReport @relation(fields: [dailyReportId], references: [id], onDelete: Cascade)
-
-  reviewerId    String @db.Uuid
-  reviewer      User   @relation("ReportReviewReviewer", fields: [reviewerId], references: [id])
-
-  @@index([dailyReportId])
-  @@index([reviewerId])
-  @@index([createdAt])
 }
 
 model Session {

@@ -2,7 +2,7 @@ import { Test } from "@nestjs/testing";
 import { DashboardService } from "../dashboard/dashboard.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { mockPrismaService } from "../__mocks__/prisma.mock";
-import { Role, TaskStatus, DailyReportStatus } from "@erp/shared";
+import { Role, TaskStatus } from "@erp/shared";
 
 describe("DashboardService", () => {
   let service: DashboardService;
@@ -31,11 +31,8 @@ describe("DashboardService", () => {
         .mockResolvedValueOnce(10) // inProgressTasks
         .mockResolvedValueOnce(7)  // completedTasks
         .mockResolvedValueOnce(3); // blockedTasks
-      prisma.dailyReport.count
-        .mockResolvedValueOnce(5) // submittedReports
-        .mockResolvedValueOnce(2); // draftReports
       prisma.user.findMany.mockResolvedValue([
-        { id: "emp-1", email: "emp1@erp.test", _count: { assignedTasks: 3, dailyReports: 2 } },
+        { id: "emp-1", email: "emp1@erp.test", assignedTasks: [{ status: "COMPLETED" }, { status: "TODO" }] },
       ]);
       prisma.task.findMany.mockResolvedValue([
         { id: "task-1", title: "Task 1", assignee: { email: "emp1@erp.test" }, dueDate: new Date() },
@@ -49,14 +46,13 @@ describe("DashboardService", () => {
       expect(result.pendingTasks).toBe(5);
       expect(result.completedTasks).toBe(7);
       expect(result.blockedTasks).toBe(3);
-      expect(result.dailyReportsSubmitted).toBe(5);
-      expect(result.dailyReportsPending).toBe(2);
       expect(result.pendingTasks).toBeDefined();
       expect(result.completedTasks).toBeDefined();
       expect(result.blockedTasks).toBeDefined();
-      expect(result.dailyReportsSubmitted).toBeDefined();
-      expect(result.dailyReportsPending).toBeDefined();
-      expect(Array.isArray(result.employeeProgress)).toBe(true);
+      expect(result.employeeProgress[0]).toMatchObject({
+        tasksAssigned: 2,
+        tasksCompleted: 1,
+      });
       expect(Array.isArray(result.upcomingDeadlines)).toBe(true);
     });
   });
@@ -68,9 +64,8 @@ describe("DashboardService", () => {
       ];
       prisma.employeeProfile.findMany.mockResolvedValue(teamProfiles);
       prisma.task.count.mockResolvedValue(12);
-      prisma.dailyReport.count.mockResolvedValue(4);
       prisma.user.findMany.mockResolvedValue([
-        { id: "emp-1", email: "emp1@erp.test", _count: { assignedTasks: 3, dailyReports: 2 } },
+        { id: "emp-1", email: "emp1@erp.test", assignedTasks: [{ status: "COMPLETED" }, { status: "TODO" }] },
       ]);
       prisma.task.findMany.mockResolvedValue([]);
 
@@ -91,9 +86,7 @@ describe("DashboardService", () => {
   describe("getEmployeeStats - personal scope", () => {
     it("returns stats only for the employee", async () => {
       prisma.task.count.mockResolvedValue(4);
-      prisma.dailyReport.count.mockResolvedValue(2);
       prisma.task.findMany.mockResolvedValue([]);
-      prisma.dailyReport.findMany.mockResolvedValue([]);
 
       const result = await service.getEmployeeStats("emp-1");
 
@@ -105,7 +98,6 @@ describe("DashboardService", () => {
       expect(result.myTasks).toBe(4);
       expect(Array.isArray(result.todaysPriorities)).toBe(true);
       expect(Array.isArray(result.upcomingDeadlines)).toBe(true);
-      expect(Array.isArray(result.recentNotifications)).toBe(true);
     });
   });
 });

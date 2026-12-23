@@ -1,6 +1,7 @@
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { NotificationCategory, Role } from "@erp/shared";
@@ -25,6 +26,8 @@ export interface CreateAnnouncementInput {
 
 @Injectable()
 export class AnnouncementsService {
+  private readonly logger = new Logger(AnnouncementsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationService: NotificationService,
@@ -32,13 +35,13 @@ export class AnnouncementsService {
 
   private async resolveRecipients(
     audience: string,
-    currentUser: CurrentUser,
+    createdById: string,
   ): Promise<string[]> {
     let ids: string[] = [];
 
     if (audience === "TEAM") {
       const team = await this.prisma.employeeProfile.findMany({
-        where: { subAdminId: currentUser.id },
+        where: { subAdminId: createdById },
         select: { userId: true },
       });
       ids = team.map((p) => p.userId);
@@ -62,7 +65,59 @@ export class AnnouncementsService {
       ids = users.map((u) => u.id);
     }
 
-    return [...new Set(ids)].filter((id) => id !== currentUser.id);
+    return [...new Set(ids)].filter((id) => id !== createdById);
+  }
+
+  private async notifyAudience(announcement: {
+    id: string;
+    title: string;
+    description: string;
+    audience: string;
+    createdById: string;
+  }) {
+    const recipients = await this.resolveRecipients(
+      announcement.audience,
+      announcement.createdById,
+    );
+    for (const userId of recipients) {
+      await this.notificationService.createNotification({
+        userId,
+        type: "ANNOUNCEMENT",
+        category: NotificationCategory.ANNOUNCEMENT,
+        title: announcement.title,
+        content: announcement.description,
+        link: "/announcements",
+        dedupeKey: `ANNOUNCEMENT:${announcement.id}:${userId}`,
+      });
+    }
+  }
+
+  /** Scheduled posts that have come due. The dedupe key makes repeats harmless. */
+  async notifyDueAnnouncements(now = new Date()) {
+    const due = await this.prisma.announcement.findMany({
+      where: {
+        // A week of catch-up covers restarts without rescanning all history
+        publishAt: { lte: now, gte: new Date(now.getTime() - 7 * 86400000) },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+    });
+    for (const announcement of due) await this.notifyAudience(announcement);
+  }
+
+  private timer?: NodeJS.Timeout;
+
+  onModuleInit() {
+    const run = () =>
+      void this.notifyDueAnnouncements().catch((err) =>
+        this.logger.warn(`Announcement scan failed: ${err?.message ?? err}`),
+      );
+    run();
+    this.timer = setInterval(run, 5 * 60 * 1000);
+    this.timer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
   }
 
   async create(data: CreateAnnouncementInput, currentUser: CurrentUser) {
@@ -83,21 +138,20 @@ export class AnnouncementsService {
     });
 
     if (announcement.publishAt <= new Date()) {
-      const recipients = await this.resolveRecipients(audience, currentUser);
-      for (const userId of recipients) {
-        await this.notificationService.createNotification({
-          userId,
-          type: "ANNOUNCEMENT",
-          category: NotificationCategory.ANNOUNCEMENT,
-          title: announcement.title,
-          content: announcement.description,
-          link: "/announcements",
-          dedupeKey: `ANNOUNCEMENT:${announcement.id}:${userId}`,
-        });
-      }
+      await this.notifyAudience(announcement);
     }
 
     return announcement;
+  }
+
+  private async teamCondition(employeeId: string) {
+    const profile = await this.prisma.employeeProfile.findUnique({
+      where: { userId: employeeId },
+      select: { subAdminId: true },
+    });
+    return profile?.subAdminId
+      ? [{ audience: "TEAM", createdById: profile.subAdminId }]
+      : [];
   }
 
   async findAll(currentUser: CurrentUser) {
@@ -112,7 +166,11 @@ export class AnnouncementsService {
               { audience: "SUB_ADMINS" },
               { audience: "TEAM", createdById: currentUser.id },
             ]
-          : [{ audience: "ALL" }, { audience: "EMPLOYEES" }];
+          : [
+              { audience: "ALL" },
+              { audience: "EMPLOYEES" },
+              ...(await this.teamCondition(currentUser.id)),
+            ];
 
     const and: any[] = [
       { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },

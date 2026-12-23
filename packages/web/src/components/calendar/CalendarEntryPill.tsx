@@ -4,17 +4,17 @@ import { formatTime } from "@/lib/calendar";
 function eventCategoryClasses(category?: string | null): string {
   switch (category) {
     case "MEETING":
-      return "border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100";
+      return "border-info/30 bg-info-soft text-info hover:bg-info-soft";
     case "DEADLINE":
-      return "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100";
+      return "border-danger/30 bg-danger-soft text-danger hover:bg-danger-soft";
     case "REMINDER":
-      return "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100";
+      return "border-warning/30 bg-warning-soft text-warning hover:bg-warning-soft";
     case "PERSONAL":
-      return "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100";
+      return "border-success/30 bg-success-soft text-success hover:bg-success-soft";
     case "OTHER":
-      return "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200";
+      return "border-line bg-subtle text-ink-soft hover:bg-sunken";
     default:
-      return "border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100";
+      return "border-info/30 bg-info-soft text-info hover:bg-info-soft";
   }
 }
 
@@ -22,24 +22,18 @@ function entryClasses(entry: CalendarEntry): string {
   if (entry.kind === "EVENT") {
     return eventCategoryClasses(entry.category);
   }
-  if (entry.kind === "PLANNED_WORK") {
-    return "border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100";
-  }
-  if (entry.kind === "REPORT_REMINDER") {
-    return "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100";
-  }
   if (entry.overdue) {
-    return "border-red-200 bg-red-50 text-red-700 hover:bg-red-100";
+    return "border-danger/30 bg-danger-soft text-danger hover:bg-danger-soft";
   }
   switch (entry.status) {
     case "COMPLETED":
-      return "border-green-200 bg-green-50 text-green-700 hover:bg-green-100";
+      return "border-success/30 bg-success-soft text-success hover:bg-success-soft";
     case "BLOCKED":
-      return "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100";
+      return "border-warning/30 bg-warning-soft text-warning hover:bg-warning-soft";
     case "IN_PROGRESS":
-      return "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100";
+      return "border-info/30 bg-info-soft text-info hover:bg-info-soft";
     default:
-      return "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100";
+      return "border-line bg-subtle text-ink-soft hover:bg-subtle";
   }
 }
 
@@ -78,13 +72,9 @@ export function EntryKindBadge({ entry }: { entry: CalendarEntry }) {
   const label =
     entry.kind === "EVENT"
       ? entry.category || "Event"
-      : entry.kind === "TASK"
-        ? entry.taskIdentifier || "Task"
-        : entry.kind === "PLANNED_WORK"
-          ? "Planned"
-          : "Reminder";
+      : entry.taskIdentifier || "Task";
   return (
-    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+    <span className="rounded-full bg-subtle px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
       {label}
     </span>
   );

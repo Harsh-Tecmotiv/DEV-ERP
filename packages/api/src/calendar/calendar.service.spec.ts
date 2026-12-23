@@ -43,11 +43,51 @@ describe("CalendarService", () => {
     jest.clearAllMocks();
     prisma = mockPrismaService;
     prisma.task.findMany.mockResolvedValue([]);
-    prisma.dailyReport.findMany.mockResolvedValue([]);
     prisma.user.findMany.mockResolvedValue([]);
     prisma.employeeProfile.findMany.mockResolvedValue([]);
     prisma.employeeProfile.findUnique.mockResolvedValue(null);
     service = new CalendarService(mockPrismaService as unknown as PrismaService);
+  });
+
+  describe("organisation time zone", () => {
+    afterEach(() => jest.useRealTimers());
+
+    it("decides what is overdue by the organisation's day, not the server's", async () => {
+      // 01:30 on 11 December in India, still the 10th in UTC
+      jest.useFakeTimers().setSystemTime(new Date("2026-12-10T20:00:00Z"));
+      prisma.systemSetting.findUnique.mockResolvedValue({ value: "Asia/Kolkata" });
+      prisma.task.findMany.mockResolvedValue([
+        { id: "t1", title: "T", status: "TODO", dueDate: new Date("2026-12-10T00:00:00Z") },
+      ]);
+
+      const result = await service.getCalendar(admin, { view: "month" });
+
+      expect(result.summary.overdue).toBe(1);
+    });
+  });
+
+  describe("workload hours", () => {
+    it("shares a task's estimate over the days it spans", async () => {
+      prisma.user.findMany.mockResolvedValue([{ id: "emp-1", email: "emp@erp.test" }]);
+      prisma.task.findMany.mockResolvedValue([
+        {
+          id: "t1",
+          title: "Two weeks",
+          assigneeId: "emp-1",
+          startDate: new Date("2026-12-01T00:00:00Z"),
+          dueDate: new Date("2026-12-10T00:00:00Z"),
+          estimatedEffort: 20,
+        },
+      ]);
+
+      const result = await service.getWorkload(admin, {
+        startDate: "2026-12-01",
+        endDate: "2026-12-31",
+      });
+
+      expect(result.employees[0].peakDay?.effortHours).toBe(2);
+      expect(result.employees[0].overloaded).toBe(false);
+    });
   });
 
   describe("range resolution", () => {
@@ -59,8 +99,8 @@ describe("CalendarService", () => {
 
       const where = prisma.task.findMany.mock.calls[0][0].where;
       const dueClause = where.OR.find((c: any) => c.dueDate);
-      expect(dueClause.dueDate.gte).toEqual(new Date(2026, 11, 1));
-      expect(dueClause.dueDate.lt).toEqual(new Date(2027, 0, 1));
+      expect(dueClause.dueDate.gte).toEqual(new Date(Date.UTC(2026, 11, 1)));
+      expect(dueClause.dueDate.lt).toEqual(new Date(Date.UTC(2027, 0, 1)));
       expect(result.range).toEqual({ start: "2026-12-01", end: "2026-12-31" });
     });
 
@@ -70,8 +110,8 @@ describe("CalendarService", () => {
       const where = prisma.task.findMany.mock.calls[0][0].where;
       const dueClause = where.OR.find((c: any) => c.dueDate);
       // 2026-12-10 is a Thursday; the week starts Monday 2026-12-07.
-      expect(dueClause.dueDate.gte).toEqual(new Date(2026, 11, 7));
-      expect(dueClause.dueDate.lt).toEqual(new Date(2026, 11, 14));
+      expect(dueClause.dueDate.gte).toEqual(new Date(Date.UTC(2026, 11, 7)));
+      expect(dueClause.dueDate.lt).toEqual(new Date(Date.UTC(2026, 11, 14)));
     });
 
     it("expands a day anchor to that single day", async () => {
@@ -82,8 +122,8 @@ describe("CalendarService", () => {
 
       const where = prisma.task.findMany.mock.calls[0][0].where;
       const dueClause = where.OR.find((c: any) => c.dueDate);
-      expect(dueClause.dueDate.gte).toEqual(new Date(2026, 11, 10));
-      expect(dueClause.dueDate.lt).toEqual(new Date(2026, 11, 11));
+      expect(dueClause.dueDate.gte).toEqual(new Date(Date.UTC(2026, 11, 10)));
+      expect(dueClause.dueDate.lt).toEqual(new Date(Date.UTC(2026, 11, 11)));
       expect(result.range).toEqual({ start: "2026-12-10", end: "2026-12-10" });
     });
 
@@ -96,8 +136,8 @@ describe("CalendarService", () => {
 
       const where = prisma.task.findMany.mock.calls[0][0].where;
       const dueClause = where.OR.find((c: any) => c.dueDate);
-      expect(dueClause.dueDate.gte).toEqual(new Date(2026, 10, 5));
-      expect(dueClause.dueDate.lt).toEqual(new Date(2026, 10, 9));
+      expect(dueClause.dueDate.gte).toEqual(new Date(Date.UTC(2026, 10, 5)));
+      expect(dueClause.dueDate.lt).toEqual(new Date(Date.UTC(2026, 10, 9)));
     });
   });
 
@@ -185,41 +225,6 @@ describe("CalendarService", () => {
       const { entries } = await service.getCalendar(employee);
 
       expect(entries.find((e) => e.id === "t1")?.overdue).toBe(false);
-    });
-
-    it("adds PLANNED_WORK and REPORT_REMINDER entries", async () => {
-      prisma.dailyReport.findMany.mockResolvedValue([
-        {
-          id: "r1",
-          reportDate: new Date(),
-          plannedWork: "Plan the sprint",
-          user: { id: "emp-1", email: "emp@erp.test" },
-        },
-      ]);
-      prisma.user.findMany.mockResolvedValue([
-        { id: "emp-1", email: "emp@erp.test" },
-      ]);
-
-      const { entries } = await service.getCalendar(employee);
-
-      expect(entries.map((e) => e.kind)).toEqual(
-        expect.arrayContaining(["PLANNED_WORK", "REPORT_REMINDER"]),
-      );
-      expect(
-        entries.find((e) => e.kind === "PLANNED_WORK"),
-      ).toEqual(
-        expect.objectContaining({ id: "plan:r1", reportId: "r1", title: "Plan the sprint" }),
-      );
-    });
-
-    it("skips blank planned work", async () => {
-      prisma.dailyReport.findMany.mockResolvedValue([
-        { id: "r1", reportDate: new Date(), plannedWork: "   ", user: { id: "emp-1" } },
-      ]);
-
-      const { entries } = await service.getCalendar(employee);
-
-      expect(entries.some((e) => e.kind === "PLANNED_WORK")).toBe(false);
     });
 
     it("returns the next due tasks as upcoming, ordered by due date", async () => {

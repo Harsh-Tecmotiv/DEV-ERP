@@ -12,7 +12,10 @@ describe("WorkloadService", () => {
 
   beforeEach(() => {
     prisma = {
-      systemSetting: { findMany: jest.fn().mockResolvedValue([]) },
+      systemSetting: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findUnique: jest.fn(),
+      },
       employeeProfile: { findMany: jest.fn().mockResolvedValue([]) },
       user: {
         findMany: jest.fn().mockResolvedValue([

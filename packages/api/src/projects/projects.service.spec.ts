@@ -136,4 +136,15 @@ describe("ProjectsService", () => {
     const res = await service.remove("proj-1", admin);
     expect(res).toEqual({ deleted: true });
   });
+
+  it("limits a Sub-Admin to their team's tasks in someone else's project", async () => {
+    prisma.project.findUnique.mockResolvedValue({
+      id: "p1", ownerId: "admin-1", createdById: "admin-1",
+      members: [{ userId: "sub-9" }], tasks: [],
+    });
+    prisma.employeeProfile.findMany.mockResolvedValue([]);
+    await service.findOne("p1", { id: "sub-9", role: "SUB_ADMIN" } as any);
+    const calls = prisma.project.findUnique.mock.calls;
+    expect(JSON.stringify(calls[calls.length - 1][0])).toContain('"in":["sub-9"]');
+  });
 });

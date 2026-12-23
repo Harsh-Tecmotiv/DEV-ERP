@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +26,7 @@ const COLUMNS: Column[] = [
   {
     status: "TODO",
     label: "Pending",
-    dot: "bg-slate-400",
+    dot: "bg-ink",
     matches: (s) => s === "TODO" || s === "IN_PROGRESS",
   },
   {
@@ -98,9 +99,9 @@ export function TaskBoard({ tasks, movingId, onMove, onDelete }: TaskBoardProps)
               e.preventDefault();
               drop(column.status);
             }}
-            className={`flex min-h-[16rem] flex-col rounded-xl border bg-slate-50/60 transition-colors ${
+            className={`flex min-h-[16rem] flex-col rounded-xl border bg-subtle/60 transition-colors ${
               isOver
-                ? "border-primary-300 bg-primary-50/50 ring-2 ring-primary-200"
+                ? "border-primary/30 bg-primary-soft/50 ring-2 ring-primary/30"
                 : "border-line"
             }`}
           >
@@ -111,14 +112,14 @@ export function TaskBoard({ tasks, movingId, onMove, onDelete }: TaskBoardProps)
                   {column.label}
                 </h3>
               </div>
-              <span className="font-mono text-[11px] text-ink-400">
+              <span className="font-mono text-[11px] text-muted">
                 {columnTasks.length}
               </span>
             </header>
 
             <div className="flex flex-1 flex-col gap-2 p-2">
               {columnTasks.length === 0 ? (
-                <p className="m-auto py-8 text-center text-xs text-ink-300">
+                <p className="m-auto py-8 text-center text-xs text-muted">
                   Drop tasks here
                 </p>
               ) : (
@@ -134,12 +135,12 @@ export function TaskBoard({ tasks, movingId, onMove, onDelete }: TaskBoardProps)
                       setDragId(null);
                       setOverColumn(null);
                     }}
-                    className={`group rounded-lg border border-line bg-white p-3 shadow-panel transition-all hover:border-ink-300 ${
+                    className={`group rounded-lg border border-line bg-surface p-3 shadow-panel transition-all hover:border-line-strong ${
                       dragId === task.id ? "opacity-50" : ""
                     } ${movingId === task.id ? "animate-pulse" : ""}`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] text-ink-400">
+                      <span className="font-mono text-[10px] text-muted">
                         {task.taskIdentifier ?? "TASK"}
                       </span>
                       <div className="flex items-center gap-1">
@@ -154,43 +155,41 @@ export function TaskBoard({ tasks, movingId, onMove, onDelete }: TaskBoardProps)
                               e.stopPropagation();
                               onDelete(task);
                             }}
-                            className="rounded p-0.5 text-ink-300 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
+                            className="rounded p-0.5 text-muted transition-opacity hover:bg-danger-soft hover:text-danger md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         ) : null}
                         {movingId === task.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary-500" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
                         ) : (
-                          <GripVertical className="h-3.5 w-3.5 cursor-grab text-ink-300" />
+                          <GripVertical className="h-3.5 w-3.5 cursor-grab text-muted" />
                         )}
                       </div>
                     </div>
 
                     <Link
                       to={`/tasks/${task.id}`}
-                      className="mt-1.5 block text-sm font-medium leading-snug text-ink hover:text-primary-600"
+                      className="mt-1.5 block text-sm font-medium leading-snug text-ink hover:text-primary"
                     >
                       {task.title}
                     </Link>
 
-                    <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-ink-400">
+                    <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted">
                       <span className="truncate">
                         {task.assignee?.email ?? "Unassigned"}
                       </span>
                       {task.dueDate ? (
                         <span className="flex shrink-0 items-center gap-1">
                           <CalendarDays className="h-3 w-3" />
-                          {new Date(task.dueDate).toLocaleDateString(
-                            undefined,
-                            { month: "short", day: "numeric" },
+                          {formatDate(task.dueDate, { month: "short", day: "numeric" },
                           )}
                         </span>
                       ) : null}
                     </div>
 
                     {task.status === "BLOCKED" && task.blockers?.[0]?.blockedByPerson ? (
-                      <p className="mt-1.5 rounded bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                      <p className="mt-1.5 rounded bg-warning-soft px-2 py-1 text-[11px] font-medium text-warning">
                         Blocked by: {task.blockers[0].blockedByPerson}
                       </p>
                     ) : null}
@@ -201,7 +200,7 @@ export function TaskBoard({ tasks, movingId, onMove, onDelete }: TaskBoardProps)
                         value={task.status === "IN_PROGRESS" ? "TODO" : task.status}
                         disabled={movingId === task.id}
                         onChange={(e) => onMove(task.id, e.target.value)}
-                        className="h-7 w-full rounded-md border border-line bg-white px-1.5 text-[11px] text-ink-500 focus:outline-none focus:ring-2 focus:ring-primary-400"
+                        className="h-7 w-full rounded-md border border-line bg-surface px-1.5 text-[11px] text-ink-soft focus:outline-none focus:ring-2 focus:ring-primary"
                       >
                         {STATUS_OPTIONS.map((option) => (
                           <option key={option.value} value={option.value}>

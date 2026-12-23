@@ -1,7 +1,6 @@
 import {
   Controller,
   Get,
-  Post,
   Patch,
   Delete,
   Body,
@@ -17,7 +16,7 @@ import { Role } from "@erp/shared";
 import { UsersService } from "./users.service";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { Auth } from "../common/decorators/auth.decorator";
-import { updateUserSchema, inviteUserSchema } from "@erp/shared";
+import { updateUserSchema } from "@erp/shared";
 
 @Controller("users")
 export class UsersController {
@@ -60,14 +59,5 @@ export class UsersController {
   @Auth(Role.ADMIN)
   async deactivate(@Param("id") id: string, @CurrentUser() user: any) {
     return this.usersService.deactivateUser(id, user);
-  }
-
-  @Post("invite")
-  @HttpCode(HttpStatus.CREATED)
-  @Auth(Role.ADMIN)
-  async invite(@Body() body: any, @CurrentUser() user: any) {
-    const parsed = inviteUserSchema.parse(body);
-    // Note: invite logic is in AuthService.inviteUser; delegate here for clarity
-    throw new Error("Use /auth/invite for invitations");
   }
 }

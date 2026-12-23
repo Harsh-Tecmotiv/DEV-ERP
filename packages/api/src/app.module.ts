@@ -2,14 +2,13 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
-import { configuration, validateConfig } from "./config/configuration";
+import { validateConfig } from "./config/configuration";
 import { PrismaModule } from "./prisma/prisma.module";
 import { AuthModule } from "./auth/auth.module";
 import { UsersModule } from "./users/users.module";
 import { ProjectsModule } from "./projects/projects.module";
 import { TasksModule } from "./tasks/tasks.module";
 import { WorkloadModule } from "./workload/workload.module";
-import { DailyReportsModule } from "./daily-reports/daily-reports.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { NotificationModule } from "./notifications/notification.module";
 import { CalendarModule } from "./calendar/calendar.module";
@@ -24,7 +23,6 @@ import { HealthController } from "./health/health.controller";
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [configuration],
       validate: validateConfig,
       envFilePath: [".env"],
       expandVariables: true,
@@ -41,7 +39,6 @@ import { HealthController } from "./health/health.controller";
     ProjectsModule,
     TasksModule,
     WorkloadModule,
-    DailyReportsModule,
     DashboardModule,
     NotificationModule,
     CalendarModule,

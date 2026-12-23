@@ -8,7 +8,7 @@ describe("NotificationSchedulerService", () => {
   let prisma: typeof mockPrismaService;
   let notificationService: NotificationService;
 
-  const now = new Date(2026, 11, 10, 9, 0, 0);
+  const now = new Date("2026-12-10T09:00:00Z");
 
   const task = {
     id: "task-1",
@@ -16,7 +16,7 @@ describe("NotificationSchedulerService", () => {
     title: "Fix login bug",
     status: "IN_PROGRESS",
     assigneeId: "emp-1",
-    dueDate: new Date(2026, 11, 10, 15, 0, 0),
+    dueDate: new Date("2026-12-10T00:00:00Z"),
     assignee: {
       id: "emp-1",
       email: "emp@erp.test",
@@ -37,9 +37,10 @@ describe("NotificationSchedulerService", () => {
       notificationService,
     );
     prisma = mockPrismaService;
+    (prisma as any).subtask = { findMany: jest.fn().mockResolvedValue([]) };
   });
 
-  it("queries only incomplete tasks due within the next day", async () => {
+  it("queries only incomplete tasks due today or tomorrow", async () => {
     prisma.task.findMany.mockResolvedValue([]);
 
     await service.checkApproachingDeadlines(now);
@@ -48,13 +49,16 @@ describe("NotificationSchedulerService", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           status: { not: "COMPLETED" },
-          dueDate: { gte: now, lte: new Date(now.getTime() + 86400000) },
+          dueDate: {
+            gte: new Date("2026-12-10T00:00:00Z"),
+            lte: new Date("2026-12-11T00:00:00Z"),
+          },
         }),
       }),
     );
   });
 
-  it("notifies the assignee and their manager with a per-day, per-user dedupe key", async () => {
+  it("notifies the assignee and their manager with one dedupe key per deadline and user", async () => {
     prisma.task.findMany.mockResolvedValue([task]);
 
     const result = await service.checkApproachingDeadlines(now);
@@ -85,5 +89,60 @@ describe("NotificationSchedulerService", () => {
     const result = await service.checkApproachingDeadlines(now);
 
     expect(result).toEqual({ notified: 0, skipped: 2 });
+  });
+
+  it("reminds about subtasks and links to their task", async () => {
+    prisma.task.findMany.mockResolvedValue([]);
+    (prisma as any).subtask.findMany.mockResolvedValue([
+      { ...task, id: "sub-task-1", subtaskIdentifier: "SUB-0001", taskId: "task-1" },
+    ]);
+
+    await service.checkApproachingDeadlines(now);
+
+    expect(notificationService.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        link: "/tasks/task-1",
+        dedupeKey: "SUBTASK_DUE:sub-task-1:2026-12-10:emp-1",
+      }),
+    );
+  });
+
+  it("skips archived projects, deactivated assignees and deactivated managers", async () => {
+    const prisma = {
+      task: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: "t1",
+            title: "T",
+            taskIdentifier: "TASK-0001",
+            dueDate: new Date(),
+            assigneeId: "emp-1",
+            assignee: {
+              employeeProfile: {
+                reportingManagerId: "gone",
+                reportingManager: { isActive: false },
+                subAdminId: null,
+              },
+            },
+          },
+        ]),
+      },
+      subtask: { findMany: jest.fn().mockResolvedValue([]) },
+      systemSetting: { findUnique: jest.fn() },
+    };
+    const notifications = { createNotification: jest.fn().mockResolvedValue({}) };
+    const scheduler = new NotificationSchedulerService(
+      prisma as any,
+      notifications as any,
+    );
+
+    await scheduler.checkApproachingDeadlines();
+
+    const where = prisma.task.findMany.mock.calls[0][0].where;
+    expect(where.project).toEqual({ status: { not: "ARCHIVED" } });
+    expect(where.assignee).toEqual({ isActive: true });
+    expect(notifications.createNotification.mock.calls.map((c) => c[0].userId)).toEqual([
+      "emp-1",
+    ]);
   });
 });

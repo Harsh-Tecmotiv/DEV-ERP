@@ -1,3 +1,4 @@
+import { toDateKey } from "@/lib/calendar";
 import { useCallback, useEffect, useState } from "react";
 import {
   Announcement,
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Megaphone, Pencil, Plus, Trash2, X } from "lucide-react";
 
 const inputClass =
-  "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-500";
+  "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary";
 
 const EMPTY_FORM = {
   title: "",
@@ -74,8 +75,10 @@ export default function AnnouncementsPage() {
       description: announcement.description,
       audience: announcement.audience,
       priority: announcement.priority,
-      publishAt: announcement.publishAt.slice(0, 10),
-      expiresAt: announcement.expiresAt?.slice(0, 10) ?? "",
+      publishAt: toDateKey(new Date(announcement.publishAt)),
+      expiresAt: announcement.expiresAt
+        ? toDateKey(new Date(announcement.expiresAt))
+        : "",
     });
     setFormError(null);
     setFormOpen(true);
@@ -126,8 +129,8 @@ export default function AnnouncementsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Announcements</h1>
-          <p className="text-slate-500">
+          <h1 className="text-2xl font-bold text-ink">Announcements</h1>
+          <p className="text-muted">
             Organizational news, published with priority and expiry.
           </p>
         </div>
@@ -147,7 +150,7 @@ export default function AnnouncementsPage() {
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="text-slate-400 hover:text-slate-600"
+              className="text-muted hover:text-ink-soft"
             >
               <X className="h-4 w-4" />
             </button>
@@ -162,7 +165,7 @@ export default function AnnouncementsPage() {
                 required
               />
               <textarea
-                className="min-h-24 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="min-h-24 w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 placeholder="Description"
                 value={form.description}
                 onChange={(e) =>
@@ -173,7 +176,7 @@ export default function AnnouncementsPage() {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {isAdmin && !editingId ? (
                   <label className="space-y-1">
-                    <span className="text-xs font-medium text-slate-500">
+                    <span className="text-xs font-medium text-muted">
                       Audience
                     </span>
                     <select
@@ -190,7 +193,7 @@ export default function AnnouncementsPage() {
                   </label>
                 ) : null}
                 <label className="space-y-1">
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="text-xs font-medium text-muted">
                     Priority
                   </span>
                   <select
@@ -206,7 +209,7 @@ export default function AnnouncementsPage() {
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="text-xs font-medium text-muted">
                     Publish date
                   </span>
                   <input
@@ -219,7 +222,7 @@ export default function AnnouncementsPage() {
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="text-xs font-medium text-muted">
                     Expiry date
                   </span>
                   <input
@@ -233,7 +236,7 @@ export default function AnnouncementsPage() {
                 </label>
               </div>
               {formError ? (
-                <p className="text-sm text-red-600">{formError}</p>
+                <p className="text-sm text-danger">{formError}</p>
               ) : null}
               <div className="flex justify-end gap-2">
                 <Button
@@ -257,31 +260,31 @@ export default function AnnouncementsPage() {
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
-              className="h-20 animate-pulse rounded-lg border border-slate-100 bg-slate-50"
+              className="h-20 animate-pulse rounded-lg border border-line bg-subtle"
             />
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-lg border border-red-100 bg-red-50/50 py-10 text-center">
-          <p className="text-sm text-slate-600">{error}</p>
+        <div className="rounded-lg border border-danger/30 bg-danger-soft py-10 text-center">
+          <p className="text-sm text-ink-soft">{error}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => void load()}>
             Retry
           </Button>
         </div>
       ) : announcements.length === 0 ? (
-        <div className="rounded-lg border border-slate-200 bg-white py-16 text-center">
-          <Megaphone className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-          <p className="text-sm text-slate-400">No announcements yet.</p>
+        <div className="rounded-lg border border-line bg-surface py-16 text-center">
+          <Megaphone className="mx-auto mb-3 h-10 w-10 text-muted" />
+          <p className="text-sm text-muted">No announcements yet.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid items-start gap-3 xl:grid-cols-2">
           {announcements.map((announcement) => (
             <Card key={announcement.id}>
               <CardContent className="space-y-2 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
-                    <Megaphone className="h-4 w-4 shrink-0 text-primary-600" />
-                    <h3 className="truncate text-base font-semibold text-slate-900">
+                    <Megaphone className="h-4 w-4 shrink-0 text-primary" />
+                    <h3 className="truncate text-base font-semibold text-ink">
                       {announcement.title}
                     </h3>
                     {priorityBadge(announcement.priority)}
@@ -306,10 +309,10 @@ export default function AnnouncementsPage() {
                     </div>
                   ) : null}
                 </div>
-                <p className="whitespace-pre-line text-sm text-slate-600">
+                <p className="whitespace-pre-line text-sm text-ink-soft">
                   {announcement.description}
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-muted">
                   Published {new Date(announcement.publishAt).toLocaleString()}
                   {announcement.expiresAt
                     ? ` · expires ${new Date(announcement.expiresAt).toLocaleDateString()}`

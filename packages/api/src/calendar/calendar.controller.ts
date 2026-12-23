@@ -12,17 +12,20 @@ import {
   Query,
 } from "@nestjs/common";
 import { z } from "zod";
-import { EventCategory, EventVisibility, Role } from "@erp/shared";
+import { EventCategory, EventVisibility, Role, calendarDateSchema } from "@erp/shared";
 import { Auth } from "../common/decorators/auth.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { TasksService } from "../tasks/tasks.service";
+import { SubtasksService } from "../tasks/subtasks.service";
+import { PrismaService } from "../prisma/prisma.service";
 import { CalendarService } from "./calendar.service";
+import { reschedule } from "./reschedule";
 import { CalendarEventsService } from "./calendar-events.service";
 
 const scheduleSchema = z
   .object({
-    startDate: z.string().datetime().optional().nullable(),
-    dueDate: z.string().datetime().optional().nullable(),
+    startDate: calendarDateSchema.optional().nullable(),
+    dueDate: calendarDateSchema.optional().nullable(),
   })
   .refine((value) => value.startDate !== undefined || value.dueDate !== undefined, {
     message: "Nothing to update",
@@ -63,6 +66,8 @@ export class CalendarController {
     private readonly calendarService: CalendarService,
     private readonly calendarEventsService: CalendarEventsService,
     private readonly tasksService: TasksService,
+    private readonly subtasksService: SubtasksService,
+    private readonly prisma: PrismaService,
   ) {}
 
   @Get()
@@ -108,9 +113,12 @@ export class CalendarController {
       throw new BadRequestException("startDate must be before dueDate");
     }
 
-    // TasksService enforces scope and field permissions (employees may not
-    // reschedule work) and notifies the assignee when the deadline changes.
-    return this.tasksService.update(id, parsed, user);
+    return reschedule(
+      { prisma: this.prisma, tasks: this.tasksService, subtasks: this.subtasksService },
+      id,
+      parsed,
+      user,
+    );
   }
 
   @Post("events")

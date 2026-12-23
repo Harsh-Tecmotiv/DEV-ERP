@@ -2,11 +2,13 @@ import {
   Injectable,
   ExecutionContext,
   UnauthorizedException,
+  ForbiddenException,
   Logger,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { PrismaService } from "../../prisma/prisma.service";
 import { Role } from "@erp/shared";
+import { ALLOW_PASSWORD_CHANGE } from "../../common/decorators/allow-password-change.decorator";
 
 @Injectable()
 export class AuthGuard {
@@ -45,12 +47,26 @@ export class AuthGuard {
       throw new UnauthorizedException("Account deactivated");
     }
 
+    if (
+      session.user.mustChangePassword &&
+      !this.reflector.getAllAndOverride(ALLOW_PASSWORD_CHANGE, [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    ) {
+      throw new ForbiddenException({
+        error: "PASSWORD_CHANGE_REQUIRED",
+        message: "Change your temporary password first",
+      });
+    }
+
     // Attach user to request
     request.user = {
       id: session.user.id,
       email: session.user.email,
       role: session.user.role,
       isActive: session.user.isActive,
+      mustChangePassword: session.user.mustChangePassword,
     };
 
     return true;

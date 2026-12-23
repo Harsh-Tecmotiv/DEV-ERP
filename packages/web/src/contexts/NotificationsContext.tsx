@@ -75,6 +75,13 @@ export function NotificationsProvider({
     }
   }, [user]);
 
+  // Never show one account's notifications to the next
+  useEffect(() => {
+    if (user) return;
+    setNotifications([]);
+    setUnreadCount(0);
+  }, [user]);
+
   useEffect(() => {
     void refresh();
   }, [refresh]);

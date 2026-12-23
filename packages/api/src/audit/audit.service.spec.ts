@@ -79,7 +79,7 @@ describe("AuditService", () => {
         action: { contains: "update", mode: "insensitive" },
         createdAt: {
           gte: new Date("2026-12-01"),
-          lte: new Date("2026-12-10"),
+          lt: new Date("2026-12-11"),
         },
       }),
     );

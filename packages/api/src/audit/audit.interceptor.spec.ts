@@ -111,4 +111,20 @@ describe("AuditInterceptor", () => {
       ),
     ).resolves.toEqual({ id: "t1" });
   });
+
+  it("names the entity from a full Nest route path", async () => {
+    const record = jest.fn().mockResolvedValue({});
+    await (new AuditInterceptor({ record } as any) as any).write(
+      {
+        method: "PATCH",
+        baseUrl: "",
+        route: { path: "/api/v1/users/:id" },
+        params: { id: "u1" },
+        user: { id: "a1" },
+        headers: {},
+      },
+      {},
+    );
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ entityType: "User" }));
+  });
 });

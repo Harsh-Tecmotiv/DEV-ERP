@@ -7,6 +7,11 @@ export function toDateKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/** Shows a stored calendar date as that same day in every time zone. */
+export function formatDate(value: string, options?: Intl.DateTimeFormatOptions): string {
+  return new Date(value).toLocaleDateString(undefined, { ...options, timeZone: "UTC" });
+}
+
 export function parseDateKey(key: string): Date {
   const [y, m, d] = key.slice(0, 10).split("-").map(Number);
   return new Date(y, (m || 1) - 1, d || 1);
@@ -75,9 +80,9 @@ export function entryOccursOn(
 ): boolean {
   const key = toDateKey(day);
   if (entry.kind === "TASK" && entry.start && entry.due) {
-    const start = toDateKey(new Date(entry.start));
-    const end = toDateKey(new Date(entry.due));
+    const start = entry.start.slice(0, 10);
+    const end = entry.due.slice(0, 10);
     return key >= start && key <= end;
   }
-  return toDateKey(new Date(entry.date)) === key;
+  return entry.date.slice(0, 10) === key;
 }

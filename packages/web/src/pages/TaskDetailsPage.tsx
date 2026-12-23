@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -9,6 +10,10 @@ import {
   workloadApi,
 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { CompleteOverrideModal, needsSubtaskOverride } from "@/components/tasks/CompleteOverrideModal";
+import { TaskAttachments } from "@/components/tasks/TaskAttachments";
+import { EditWorkModal } from "@/components/tasks/EditWorkModal";
+import { SubtaskCommentsModal } from "@/components/tasks/SubtaskCommentsModal";
 import { WorkloadWarningModal } from "@/components/tasks/WorkloadWarningModal";
 import {
   Card,
@@ -64,6 +69,10 @@ export default function TaskDetailsPage() {
   // Interactive status, blocker, and comment state
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [overrideMessage, setOverrideMessage] = useState<string | null>(null);
+  const [editingTask, setEditingTask] = useState(false);
+  const [editingSub, setEditingSub] = useState<any>(null);
+  const [commentingSub, setCommentingSub] = useState<any>(null);
   const [blockOpen, setBlockOpen] = useState(false);
   const [blockReason, setBlockReason] = useState("");
   const [blockedByPerson, setBlockedByPerson] = useState("");
@@ -89,10 +98,14 @@ export default function TaskDetailsPage() {
     void reload();
   }, [reload]);
 
+  // Re-reads the task without the full-page spinner
+  const refresh = useCallback(async () => {
+    if (id) setTask(await tasksApi.get(id));
+  }, [id]);
+
   useEffect(() => {
     if (!isManager || !subtaskModalOpen) return;
-    usersApi
-      .list({ isActive: true, limit: 100 })
+    usersApi.listAll({ isActive: true })
       .then((res) => setTeamUsers(res.users || []))
       .catch(() => setTeamUsers([]));
   }, [isManager, subtaskModalOpen]);
@@ -130,7 +143,7 @@ export default function TaskDetailsPage() {
       priority: subPriority,
       ...(subDifficulty ? { difficultyGrade: subDifficulty } : {}),
       assigneeId: subAssigneeId,
-      dueDate: subDueDate ? new Date(`${subDueDate}T00:00:00`).toISOString() : null,
+      dueDate: subDueDate || null,
     };
 
     setSavingSub(true);
@@ -176,7 +189,7 @@ export default function TaskDetailsPage() {
         priority: subPriority,
         ...(subDifficulty ? { difficultyGrade: subDifficulty } : {}),
         assigneeId: subAssigneeId,
-        dueDate: subDueDate ? new Date(`${subDueDate}T00:00:00`).toISOString() : null,
+        dueDate: subDueDate || null,
       });
       setSubWarningOpen(true);
       return;
@@ -186,16 +199,17 @@ export default function TaskDetailsPage() {
 
   const handleSubtaskStatus = async (subtaskId: string, status: string) => {
     try {
+      setActionError(null);
       await subtasksApi.updateStatus(subtaskId, status);
       await reload();
     } catch (err: any) {
-      setError(err?.message || "Failed to update subtask status");
+      setActionError(err?.message || "Failed to update subtask status");
     }
   };
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-sm text-slate-500 py-16 justify-center">
+      <div className="flex items-center gap-2 text-sm text-muted py-16 justify-center">
         <Clock className="h-4 w-4 animate-spin" /> Loading task…
       </div>
     );
@@ -204,10 +218,10 @@ export default function TaskDetailsPage() {
   if (error || !task) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[300px]">
-        <AlertCircle className="h-10 w-10 text-red-500 mb-3" />
-        <h2 className="text-lg font-medium text-slate-900">Task unavailable</h2>
-        <p className="text-sm text-slate-500">{error || "Task not found"}</p>
-        <Link to="/tasks" className="text-sm text-primary-600 mt-4 hover:underline">
+        <AlertCircle className="h-10 w-10 text-danger mb-3" />
+        <h2 className="text-lg font-medium text-ink">Task unavailable</h2>
+        <p className="text-sm text-muted">{error || "Task not found"}</p>
+        <Link to="/tasks" className="text-sm text-primary mt-4 hover:underline">
           Back to tasks
         </Link>
       </div>
@@ -227,6 +241,17 @@ export default function TaskDetailsPage() {
     }
   };
 
+  const handleDeleteSubtask = async (sub: any) => {
+    if (!window.confirm(`Delete subtask "${sub.title}"? Its comments go with it.`)) return;
+    setActionError(null);
+    try {
+      await subtasksApi.remove(sub.id);
+      await refresh();
+    } catch (err: any) {
+      setActionError(err?.message || "Failed to delete the subtask");
+    }
+  };
+
   const handleStatusChange = async (newStatus: string) => {
     if (!task) return;
     setUpdatingStatus(true);
@@ -242,7 +267,8 @@ export default function TaskDetailsPage() {
       }
       await reload();
     } catch (err: any) {
-      setActionError(err?.message || "Failed to update task status");
+      if (isManager && needsSubtaskOverride(err)) setOverrideMessage(err.message);
+      else setActionError(err?.message || "Failed to update task status");
     } finally {
       setUpdatingStatus(false);
     }
@@ -298,27 +324,33 @@ export default function TaskDetailsPage() {
         <div>
           <Link
             to="/tasks"
-            className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
+            className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
           >
             <ArrowLeft className="h-4 w-4" /> All tasks
           </Link>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-slate-900">{task.title}</h1>
+            <h1 className="text-2xl font-bold text-ink">{task.title}</h1>
             {statusBadge(task.status)}
           </div>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted">
             {task.taskIdentifier} · {task.priority} priority
           </p>
         </div>
 
+        <div className="flex flex-wrap items-start justify-end gap-2">
+        {isManager ? (
+          <Button size="sm" variant="outline" onClick={() => setEditingTask(true)}>
+            Edit task
+          </Button>
+        ) : null}
         {user?.role === "ADMIN" ? (
           confirmDelete ? (
-            <div className="flex flex-col items-end gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
-              <p className="text-xs font-medium text-red-800">
+            <div className="flex flex-col items-end gap-2 rounded-lg border border-danger/30 bg-danger-soft p-3">
+              <p className="text-xs font-medium text-danger">
                 Delete this task permanently?
               </p>
               {deleteError ? (
-                <p className="text-xs text-red-600">{deleteError}</p>
+                <p className="text-xs text-danger">{deleteError}</p>
               ) : null}
               <div className="flex gap-2">
                 <Button
@@ -343,24 +375,25 @@ export default function TaskDetailsPage() {
             <Button
               size="sm"
               variant="outline"
-              className="text-red-600 hover:bg-red-50"
+              className="text-danger hover:bg-danger-soft"
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 className="mr-1.5 h-4 w-4" /> Delete task
             </Button>
           )
         ) : null}
+        </div>
       </div>
 
       {actionError ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
+        <div className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-2.5 text-sm text-danger">
           {actionError}
         </div>
       ) : null}
 
       {canActOnTask ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white p-3 shadow-panel">
-          <span className="mr-1 text-xs font-medium text-slate-500">Quick actions:</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-3 shadow-panel">
+          <span className="mr-1 text-xs font-medium text-muted">Quick actions:</span>
           {task.status === "BLOCKED" ? (
             <Button
               size="sm"
@@ -393,7 +426,7 @@ export default function TaskDetailsPage() {
                 size="sm"
                 variant="outline"
                 disabled={updatingStatus}
-                className="text-amber-700 hover:bg-amber-50"
+                className="text-warning hover:bg-warning-soft"
                 onClick={() => {
                   setActionError(null);
                   setBlockOpen(true);
@@ -413,10 +446,10 @@ export default function TaskDetailsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <p className="text-xs uppercase tracking-wide text-slate-400">
+              <p className="text-xs uppercase tracking-wide text-muted">
                 Description
               </p>
-              <p className="mt-1 text-sm text-slate-800 whitespace-pre-wrap">
+              <p className="mt-1 text-sm text-ink whitespace-pre-wrap">
                 {task.description?.trim() ? task.description : "No description"}
               </p>
             </div>
@@ -424,12 +457,12 @@ export default function TaskDetailsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {task.project ? (
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-400">
+                  <p className="text-xs uppercase tracking-wide text-muted">
                     Project
                   </p>
                   <Link
                     to={`/projects/${task.project.id}`}
-                    className="text-sm font-medium text-primary-600 hover:underline"
+                    className="text-sm font-medium text-primary hover:underline"
                   >
                     {task.project.projectIdentifier} · {task.project.name}
                   </Link>
@@ -437,17 +470,22 @@ export default function TaskDetailsPage() {
               ) : null}
               {isManager ? (
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-400">
+                  <p className="text-xs uppercase tracking-wide text-muted">
                     Difficulty Grade (Managers Only)
                   </p>
                   <select
                     value={task.difficultyGrade ?? ""}
                     onChange={async (e) => {
                       const val = e.target.value || null;
-                      await tasksApi.update(task.id, { difficultyGrade: val });
-                      await reload();
+                      setActionError(null);
+                      try {
+                        await tasksApi.update(task.id, { difficultyGrade: val });
+                        await reload();
+                      } catch (err: any) {
+                        setActionError(err?.message || "Failed to change the difficulty");
+                      }
                     }}
-                    className="mt-0.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-sm text-slate-800"
+                    className="mt-0.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-sm text-ink"
                   >
                     <option value="">Ungraded</option>
                     <option value="A">A — Very High</option>
@@ -459,60 +497,49 @@ export default function TaskDetailsPage() {
                 </div>
               ) : null}
               <div>
-                <p className="text-xs uppercase tracking-wide text-slate-400">
+                <p className="text-xs uppercase tracking-wide text-muted">
                   Assignee
                 </p>
-                <p className="text-sm text-slate-800">{task.assignee?.email}</p>
+                <p className="text-sm text-ink">{task.assignee?.email}</p>
               </div>
               <div>
-                <p className="text-xs uppercase tracking-wide text-slate-400">
+                <p className="text-xs uppercase tracking-wide text-muted">
                   Created by
                 </p>
-                <p className="text-sm text-slate-800">
+                <p className="text-sm text-ink">
                   {task.createdBy?.email}
                 </p>
               </div>
               <div>
-                <p className="text-xs uppercase tracking-wide text-slate-400">
+                <p className="text-xs uppercase tracking-wide text-muted">
                   Start date
                 </p>
-                <p className="text-sm text-slate-800">
+                <p className="text-sm text-ink">
                   {task.startDate
-                    ? new Date(task.startDate).toLocaleDateString()
+                    ? formatDate(task.startDate)
                     : "—"}
                 </p>
               </div>
               <div>
-                <p className="text-xs uppercase tracking-wide text-slate-400">
+                <p className="text-xs uppercase tracking-wide text-muted">
                   Due date
                 </p>
-                <p className="text-sm text-slate-800">
+                <p className="text-sm text-ink">
                   {task.dueDate
-                    ? new Date(task.dueDate).toLocaleDateString()
+                    ? formatDate(task.dueDate)
                     : "—"}
                 </p>
               </div>
             </div>
 
-            {task.attachments?.length > 0 && (
-              <div>
-                <p className="text-xs uppercase tracking-wide text-slate-400">
-                  Attachments
-                </p>
-                <ul className="mt-1 space-y-1">
-                  {task.attachments.map((attachment: any) => (
-                    <li key={attachment.id} className="text-sm">
-                      <span className="text-slate-700">
-                        {attachment.fileName}
-                      </span>{" "}
-                      <span className="text-xs text-slate-400">
-                        {attachment.mimeType}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <TaskAttachments
+              taskId={task.id}
+              attachments={task.attachments ?? []}
+              canUpload={canActOnTask}
+              userId={user?.id}
+              isAdmin={user?.role === "ADMIN"}
+              onChanged={refresh}
+            />
           </CardContent>
         </Card>
 
@@ -523,19 +550,19 @@ export default function TaskDetailsPage() {
             </CardHeader>
             <CardContent>
               {task.blockers?.length > 0 ? (
-                <div className="rounded-lg border border-red-100 bg-red-50 p-3">
-                  <p className="text-sm font-medium text-red-800">
+                <div className="rounded-lg border border-danger/30 bg-danger-soft p-3">
+                  <p className="text-sm font-medium text-danger">
                     {task.blockers[0].reason}
                   </p>
-                  <p className="text-xs text-red-600 mt-1">
+                  <p className="text-xs text-danger mt-1">
                     Blocked by {task.blockers[0].blockedByPerson}
                   </p>
-                  <p className="text-[11px] text-red-500 mt-1">
+                  <p className="text-[11px] text-danger mt-1">
                     {new Date(task.blockers[0].blockedDate).toLocaleString()}
                   </p>
                 </div>
               ) : (
-                <p className="text-sm text-slate-400">No blockers</p>
+                <p className="text-sm text-muted">No blockers</p>
               )}
             </CardContent>
           </Card>
@@ -548,19 +575,19 @@ export default function TaskDetailsPage() {
               {task.activities?.length > 0 ? (
                 <ul className="space-y-2 max-h-64 overflow-y-auto">
                   {task.activities.map((activity: any) => (
-                    <li key={activity.id} className="text-xs text-slate-600">
-                      <span className="font-medium text-slate-800">
+                    <li key={activity.id} className="text-xs text-ink-soft">
+                      <span className="font-medium text-ink">
                         {activity.action}
                       </span>{" "}
                       by {activity.actor?.email}
-                      <div className="text-slate-400">
+                      <div className="text-muted">
                         {new Date(activity.createdAt).toLocaleString()}
                       </div>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-slate-400">No activity yet</p>
+                <p className="text-sm text-muted">No activity yet</p>
               )}
             </CardContent>
           </Card>
@@ -593,9 +620,9 @@ export default function TaskDetailsPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {task.subtaskStats?.total > 0 ? (
-            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
               <div
-                className="h-full rounded-full bg-emerald-500 transition-all"
+                className="h-full rounded-full bg-success transition-all"
                 style={{ width: `${task.subtaskStats.progress ?? 0}%` }}
               />
             </div>
@@ -608,33 +635,34 @@ export default function TaskDetailsPage() {
                 return (
                   <div
                     key={sub.id}
-                    className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 rounded-xl border border-line bg-subtle/70 p-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[11px] text-slate-400">
+                        <span className="font-mono text-[11px] text-muted">
                           {sub.subtaskIdentifier}
                         </span>
                         {statusBadge(sub.status)}
-                        <span className="text-[11px] font-medium text-slate-500">
+                        <span className="text-[11px] font-medium text-muted">
                           {sub.priority}
                         </span>
                         {isManager && sub.difficultyGrade ? (
-                          <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-semibold text-purple-700">
+                          <span className="rounded-full bg-info-soft px-2 py-0.5 text-[10px] font-semibold text-info">
                             Grade {sub.difficultyGrade}
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-1 text-sm font-semibold text-slate-900">
+                      <p className="mt-1 text-sm font-semibold text-ink">
                         {sub.title}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted">
                         {sub.assignee?.email}
                         {sub.dueDate
-                          ? ` · Due ${new Date(sub.dueDate).toLocaleDateString()}`
+                          ? ` · Due ${formatDate(sub.dueDate)}`
                           : ""}
                       </p>
                     </div>
+                    <div className="flex flex-col gap-1.5 sm:items-end">
                     {canUpdateSub ? (
                       <div className="flex flex-wrap gap-1.5">
                         {["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"].map((st) => (
@@ -645,8 +673,8 @@ export default function TaskDetailsPage() {
                             onClick={() => void handleSubtaskStatus(sub.id, st)}
                             className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
                               sub.status === st
-                                ? "bg-slate-900 text-white"
-                                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                                ? "bg-ink text-on-accent"
+                                : "border border-line bg-surface text-ink-soft hover:bg-subtle"
                             }`}
                           >
                             {st === "IN_PROGRESS"
@@ -660,12 +688,28 @@ export default function TaskDetailsPage() {
                         ))}
                       </div>
                     ) : null}
+                    <div className="flex flex-wrap gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => setCommentingSub(sub)}>
+                        Comments
+                      </Button>
+                      {isManager ? (
+                        <Button size="sm" variant="ghost" onClick={() => setEditingSub(sub)}>
+                          Edit
+                        </Button>
+                      ) : null}
+                      {user?.role === "ADMIN" || (isManager && sub.createdById === user?.id) ? (
+                        <Button size="sm" variant="ghost" onClick={() => void handleDeleteSubtask(sub)}>
+                          Delete
+                        </Button>
+                      ) : null}
+                    </div>
+                    </div>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <p className="text-sm text-slate-400">No subtasks added to this task.</p>
+            <p className="text-sm text-muted">No subtasks added to this task.</p>
           )}
         </CardContent>
       </Card>
@@ -685,7 +729,7 @@ export default function TaskDetailsPage() {
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
                 placeholder="Write an update or reply…"
-                className="flex h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="flex h-10 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
               <Button
                 type="submit"
@@ -702,45 +746,45 @@ export default function TaskDetailsPage() {
           {task.comments?.length > 0 ? (
             <ul className="space-y-3">
               {task.comments.map((comment: any) => (
-                <li key={comment.id} className="rounded-lg border border-slate-100 p-3">
+                <li key={comment.id} className="rounded-lg border border-line p-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-sm font-medium text-slate-800">
+                    <p className="text-sm font-medium text-ink">
                       {comment.author?.email}
                     </p>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-muted">
                       {new Date(comment.createdAt).toLocaleString()}
                     </span>
                   </div>
-                  <p className="text-sm text-slate-600 mt-1 whitespace-pre-wrap">
+                  <p className="text-sm text-ink-soft mt-1 whitespace-pre-wrap">
                     {comment.content}
                   </p>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-slate-400">No comments yet</p>
+            <p className="text-sm text-muted">No comments yet</p>
           )}
         </CardContent>
       </Card>
 
       {blockOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4 backdrop-blur-sm"
           onClick={() => !updatingStatus && setBlockOpen(false)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-xl sm:p-6"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-line bg-surface p-5 shadow-xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-ink">
               Mark Task as Blocked
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted">
               Provide the dependency details so your manager is notified.
             </p>
             <form onSubmit={handleConfirmBlock} className="mt-4 space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Reason for blocking
                 </label>
                 <input
@@ -749,11 +793,11 @@ export default function TaskDetailsPage() {
                   value={blockReason}
                   onChange={(e) => setBlockReason(e.target.value)}
                   placeholder="Waiting for API schema approval"
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Blocked by person / team
                 </label>
                 <input
@@ -762,18 +806,18 @@ export default function TaskDetailsPage() {
                   value={blockedByPerson}
                   onChange={(e) => setBlockedByPerson(e.target.value)}
                   placeholder="Backend Team / Jane Doe"
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Additional explanation (optional)
                 </label>
                 <textarea
                   rows={2}
                   value={blockDescription}
                   onChange={(e) => setBlockDescription(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm"
+                  className="w-full rounded-lg border border-line-strong bg-surface p-3 text-sm"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -795,31 +839,31 @@ export default function TaskDetailsPage() {
       ) : null}
       {subtaskModalOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => !savingSub && setSubtaskModalOpen(false)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-xl sm:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-slate-900">Add Subtask</h2>
+              <h2 className="text-lg font-semibold text-ink">Add Subtask</h2>
               <button
                 type="button"
                 onClick={() => setSubtaskModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1 text-muted hover:bg-subtle"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             {subError ? (
-              <div className="mt-3 rounded-lg bg-red-50 p-2.5 text-xs text-red-700">
+              <div className="mt-3 rounded-lg bg-danger-soft p-2.5 text-xs text-danger">
                 {subError}
               </div>
             ) : null}
             <form onSubmit={handleSubtaskSubmit} className="mt-4 space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Subtask Title *
                 </label>
                 <input
@@ -827,29 +871,29 @@ export default function TaskDetailsPage() {
                   required
                   value={subTitle}
                   onChange={(e) => setSubTitle(e.target.value)}
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Description
                 </label>
                 <textarea
                   rows={2}
                   value={subDesc}
                   onChange={(e) => setSubDesc(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm"
+                  className="w-full rounded-lg border border-line-strong bg-surface p-2.5 text-sm"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Priority
                   </label>
                   <select
                     value={subPriority}
                     onChange={(e) => setSubPriority(e.target.value)}
-                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                   >
                     <option value="LOW">Low</option>
                     <option value="MEDIUM">Medium</option>
@@ -858,13 +902,13 @@ export default function TaskDetailsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Difficulty Grade
                   </label>
                   <select
                     value={subDifficulty}
                     onChange={(e) => setSubDifficulty(e.target.value)}
-                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                   >
                     <option value="">Inherit / None</option>
                     <option value="A">A — Very High</option>
@@ -877,14 +921,14 @@ export default function TaskDetailsPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Assignee *
                   </label>
                   <select
                     required
                     value={subAssigneeId}
                     onChange={(e) => setSubAssigneeId(e.target.value)}
-                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                   >
                     <option value="">Select...</option>
                     {teamUsers.map((u) => (
@@ -895,14 +939,14 @@ export default function TaskDetailsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Due Date
                   </label>
                   <input
                     type="date"
                     value={subDueDate}
                     onChange={(e) => setSubDueDate(e.target.value)}
-                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                   />
                 </div>
               </div>
@@ -910,10 +954,10 @@ export default function TaskDetailsPage() {
                 <div
                   className={`rounded-lg border p-2.5 text-xs ${
                     subAssessment.projectedLevel === "OVERLOADED"
-                      ? "border-red-200 bg-red-50 text-red-700"
+                      ? "border-danger/30 bg-danger-soft text-danger"
                       : subAssessment.projectedLevel === "HIGH"
-                        ? "border-amber-200 bg-amber-50 text-amber-700"
-                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        ? "border-warning/30 bg-warning-soft text-warning"
+                        : "border-success/30 bg-success-soft text-success"
                   }`}
                 >
                   Workload: <strong>{subAssessment.totalScore} → {subAssessment.projectedScore} pts</strong> ({subAssessment.projectedLevel})
@@ -936,6 +980,49 @@ export default function TaskDetailsPage() {
           </div>
         </div>
       ) : null}
+
+      {editingTask ? (
+        <EditWorkModal
+          heading="Edit task"
+          item={task}
+          onClose={() => setEditingTask(false)}
+          onSave={async (changes) => {
+            await tasksApi.update(task.id, changes);
+            await refresh();
+          }}
+        />
+      ) : null}
+      {editingSub ? (
+        <EditWorkModal
+          heading="Edit subtask"
+          item={editingSub}
+          onClose={() => setEditingSub(null)}
+          onSave={async (changes) => {
+            await subtasksApi.update(editingSub.id, changes);
+            await refresh();
+          }}
+        />
+      ) : null}
+      {commentingSub ? (
+        <SubtaskCommentsModal subtask={commentingSub} onClose={() => setCommentingSub(null)} />
+      ) : null}
+
+      <CompleteOverrideModal
+        message={overrideMessage}
+        onClose={() => setOverrideMessage(null)}
+        onConfirm={async (reason) => {
+          try {
+            await tasksApi.updateStatus(task.id, "COMPLETED", {
+              overrideIncompleteSubtasks: true,
+              incompleteSubtasksOverrideReason: reason,
+            });
+            await reload();
+          } catch (err: any) {
+            setActionError(err?.message || "Failed to update task status");
+          }
+          setOverrideMessage(null);
+        }}
+      />
 
       <WorkloadWarningModal
         open={subWarningOpen}

@@ -3,9 +3,10 @@ import {
   NotFoundException,
   Optional,
 } from "@nestjs/common";
+import { orgClock } from "../common/org-time";
 import { PrismaService } from "../prisma/prisma.service";
 import { WorkloadService } from "../workload/workload.service";
-import { Role, TaskStatus, DailyReportStatus, ProjectStatus } from "@erp/shared";
+import { Role, TaskStatus, ProjectStatus, addDays } from "@erp/shared";
 
 interface CurrentUser {
   id: string;
@@ -32,8 +33,6 @@ export class DashboardService {
       inProgressTasks,
       completedTasks,
       blockedTasks,
-      submittedReports,
-      draftReports,
     ] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.user.count({ where: { role: Role.EMPLOYEE } }),
@@ -44,33 +43,24 @@ export class DashboardService {
       this.prisma.task.count({ where: { status: TaskStatus.IN_PROGRESS } }),
       this.prisma.task.count({ where: { status: TaskStatus.COMPLETED } }),
       this.prisma.task.count({ where: { status: TaskStatus.BLOCKED } }),
-      this.prisma.dailyReport.count({ where: { status: DailyReportStatus.SUBMITTED } }),
-      this.prisma.dailyReport.count({ where: { status: DailyReportStatus.DRAFT } }),
     ]);
 
     // Employee-wise progress
     const employeeProgress = await this.prisma.user.findMany({
       where: { role: Role.EMPLOYEE, isActive: true },
-      include: {
-        _count: {
-          select: {
-            assignedTasks: true,
-            dailyReports: true,
-          },
-        },
-      },
+      include: { assignedTasks: { select: { status: true } } },
       take: 10,
     });
 
     // Upcoming deadlines (tasks due in next 7 days, not completed)
-    const sevenDaysFromNow = new Date();
-    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+    const { today } = await orgClock(this.prisma);
+    const sevenDaysFromNow = addDays(today, 7);
 
     const upcomingDeadlines = await this.prisma.task.findMany({
       where: {
         status: { not: TaskStatus.COMPLETED },
         dueDate: {
-          gte: new Date(),
+          gte: today,
           lte: sevenDaysFromNow,
         },
       },
@@ -103,12 +93,10 @@ export class DashboardService {
         onHold: projects.filter((p) => p.status === ProjectStatus.ON_HOLD).length,
         completed: projects.filter((p) => p.status === ProjectStatus.COMPLETED).length,
       };
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
       overdueTasks = await this.prisma.task.count({
         where: {
           status: { not: TaskStatus.COMPLETED },
-          dueDate: { lt: todayStart },
+          dueDate: { lt: today },
         },
       });
     }
@@ -133,13 +121,11 @@ export class DashboardService {
       overdueTasks,
       projectStats,
       workloadOverview,
-      dailyReportsSubmitted: submittedReports,
-      dailyReportsPending: draftReports,
       employeeProgress: employeeProgress.map((e) => ({
         id: e.id,
         name: e.email,
-        tasksAssigned: e._count.assignedTasks,
-        reportsSubmitted: e._count.dailyReports,
+        tasksAssigned: e.assignedTasks.length,
+        tasksCompleted: e.assignedTasks.filter((t) => t.status === TaskStatus.COMPLETED).length,
       })),
       upcomingDeadlines: upcomingDeadlines.map((t) => ({
         id: t.id,
@@ -147,7 +133,6 @@ export class DashboardService {
         assignee: t.assignee.email,
         dueDate: t.dueDate,
       })),
-      criticalNotifications: [], // populated below
     };
   }
 
@@ -168,8 +153,6 @@ export class DashboardService {
       inProgressTasks,
       completedTasks,
       blockedTasks,
-      submittedReports,
-      draftReports,
     ] = await Promise.all([
       teamProfiles.length,
       this.prisma.task.count({ where: { assigneeId: { in: teamUserIds } } }),
@@ -185,34 +168,24 @@ export class DashboardService {
       this.prisma.task.count({
         where: { assigneeId: { in: teamUserIds }, status: TaskStatus.BLOCKED },
       }),
-      this.prisma.dailyReport.count({
-        where: { userId: { in: teamUserIds }, status: DailyReportStatus.SUBMITTED },
-      }),
-      this.prisma.dailyReport.count({
-        where: { userId: { in: teamUserIds }, status: DailyReportStatus.DRAFT },
-      }),
     ]);
 
     // Employee-wise progress for team
     const employeeProgress = await this.prisma.user.findMany({
       where: { id: { in: teamUserIds }, isActive: true },
-      include: {
-        _count: {
-          select: { assignedTasks: true, dailyReports: true },
-        },
-      },
+      include: { assignedTasks: { select: { status: true } } },
     });
 
     // Upcoming deadlines for team
-    const sevenDaysFromNow = new Date();
-    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+    const { today } = await orgClock(this.prisma);
+    const sevenDaysFromNow = addDays(today, 7);
 
     const upcomingDeadlines = await this.prisma.task.findMany({
       where: {
         assigneeId: { in: teamUserIds },
         status: { not: TaskStatus.COMPLETED },
         dueDate: {
-          gte: new Date(),
+          gte: today,
           lte: sevenDaysFromNow,
         },
       },
@@ -256,13 +229,11 @@ export class DashboardService {
         completed: teamSubtasks.filter((s) => s.status === TaskStatus.COMPLETED).length,
         blocked: teamSubtasks.filter((s) => s.status === TaskStatus.BLOCKED).length,
       };
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
       overdueTasks = await this.prisma.task.count({
         where: {
           assigneeId: { in: teamUserIds },
           status: { not: TaskStatus.COMPLETED },
-          dueDate: { lt: todayStart },
+          dueDate: { lt: today },
         },
       });
     }
@@ -291,13 +262,11 @@ export class DashboardService {
       pendingTasks,
       completedTasks,
       blockedTasks,
-      dailyReportsSubmitted: submittedReports,
-      dailyReportsPending: draftReports,
       employeeProgress: employeeProgress.map((e) => ({
         id: e.id,
         name: e.email,
-        tasksAssigned: e._count.assignedTasks,
-        reportsSubmitted: e._count.dailyReports,
+        tasksAssigned: e.assignedTasks.length,
+        tasksCompleted: e.assignedTasks.filter((t) => t.status === TaskStatus.COMPLETED).length,
       })),
       upcomingDeadlines: upcomingDeadlines.map((t) => ({
         id: t.id,
@@ -315,8 +284,6 @@ export class DashboardService {
       inProgressTasks,
       completedTasks,
       blockedTasks,
-      submittedReports,
-      draftReports,
     ] = await Promise.all([
       this.prisma.task.count({ where: { assigneeId: employeeId } }),
       this.prisma.task.count({
@@ -331,19 +298,11 @@ export class DashboardService {
       this.prisma.task.count({
         where: { assigneeId: employeeId, status: TaskStatus.BLOCKED },
       }),
-      this.prisma.dailyReport.count({
-        where: { userId: employeeId, status: DailyReportStatus.SUBMITTED },
-      }),
-      this.prisma.dailyReport.count({
-        where: { userId: employeeId, status: DailyReportStatus.DRAFT },
-      }),
     ]);
 
-    // Today's priorities (in-progress or todo tasks, due soon)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    // Today's priorities: unfinished work due today or tomorrow
+    const { today } = await orgClock(this.prisma);
+    const tomorrow = addDays(today, 1);
 
     const todaysPriorities = await this.prisma.task.findMany({
       where: {
@@ -356,27 +315,19 @@ export class DashboardService {
     });
 
     // Upcoming deadlines
-    const sevenDaysFromNow = new Date();
-    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+    const sevenDaysFromNow = addDays(today, 7);
 
     const upcomingDeadlines = await this.prisma.task.findMany({
       where: {
         assigneeId: employeeId,
         status: { not: TaskStatus.COMPLETED },
         dueDate: {
-          gte: new Date(),
+          gte: today,
           lte: sevenDaysFromNow,
         },
       },
       orderBy: { dueDate: "asc" },
       take: 10,
-    });
-
-    // Recent notifications (mocked from recent activity)
-    const recentReports = await this.prisma.dailyReport.findMany({
-      where: { userId: employeeId },
-      orderBy: { updatedAt: "desc" },
-      take: 5,
     });
 
     let myProjects: Array<{
@@ -463,21 +414,10 @@ export class DashboardService {
       pendingTasks,
       completedTasks,
       blockedTasks,
-      dailyReportSubmissionStatus: {
-        submitted: submittedReports,
-        draft: draftReports,
-      },
       upcomingDeadlines: upcomingDeadlines.map((t) => ({
         id: t.id,
         title: t.title,
         dueDate: t.dueDate,
-      })),
-      recentNotifications: recentReports.map((r) => ({
-        id: r.id,
-        title: "Daily report submitted",
-        message: (r.content || "").substring(0, 100),
-        createdAt: r.createdAt,
-        read: false,
       })),
     };
   }

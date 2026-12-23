@@ -1,3 +1,4 @@
+import { randomInt } from "crypto";
 import {
   Injectable,
   NotFoundException,
@@ -75,7 +76,7 @@ export class UsersService {
         include: {
           employeeProfile: true,
           invitedBy: { select: { id: true, email: true, role: true } },
-          _count: { select: { assignedTasks: true, dailyReports: true } },
+          _count: { select: { assignedTasks: true } },
         },
         orderBy: { createdAt: "desc" },
         skip: ((filters.page ?? 1) - 1) * (filters.limit ?? 20),
@@ -142,6 +143,24 @@ export class UsersService {
       }
     }
 
+    // Changing these would let a Sub-Admin take over or lock out an account
+    if (
+      currentUser.role !== Role.ADMIN &&
+      (data.email !== undefined || data.isActive !== undefined)
+    ) {
+      throw new ForbiddenException("Only Admins can change email or account status");
+    }
+
+    // An Admin locking or demoting themselves can leave no Admin at all
+    if (
+      user.id === currentUser.id &&
+      (data.isActive === false || (data.role !== undefined && data.role !== user.role))
+    ) {
+      throw new BadRequestException("You cannot deactivate or demote your own account");
+    }
+
+    if (data.email) data = { ...data, email: data.email.trim().toLowerCase() };
+
     // Prevent email conflict
     if (data.email && data.email !== user.email) {
       const existing = await this.prisma.user.findUnique({ where: { email: data.email } });
@@ -154,6 +173,9 @@ export class UsersService {
     if (data.email !== undefined) updateData.email = data.email;
     if (data.role !== undefined) updateData.role = data.role;
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
+    if (data.isActive === false) {
+      await this.prisma.session.deleteMany({ where: { userId: id } });
+    }
 
     // Handle manager reassignment or department update within transaction
     if (
@@ -163,6 +185,8 @@ export class UsersService {
     ) {
       if (data.reportingManagerId !== undefined || data.subAdminId !== undefined) {
         this.validateManagerAssignment(currentUser, user, data.reportingManagerId, data.subAdminId);
+        await this.assertValidManager(id, data.reportingManagerId, [Role.ADMIN, Role.SUB_ADMIN]);
+        await this.assertValidManager(id, data.subAdminId, [Role.SUB_ADMIN]);
       }
 
       const result = await this.prisma.$transaction(async (tx) => {
@@ -182,7 +206,7 @@ export class UsersService {
                 subAdminId: data.subAdminId,
               }),
               ...(data.department !== undefined && {
-                department: data.department,
+                department: data.department.trim() || null,
               }),
             },
           });
@@ -331,7 +355,7 @@ export class UsersService {
     if (currentUser.role === Role.SUB_ADMIN) {
       const isTeamMember =
         target.employeeProfile?.subAdminId === currentUser.id ||
-        target.reportingManagerId === currentUser.id;
+        target.employeeProfile?.reportingManagerId === currentUser.id;
       if (isTeamMember) return;
     }
 
@@ -350,9 +374,28 @@ export class UsersService {
 
     // Sub-Admin can only assign employees to themselves as reporting manager
     if (currentUser.role === Role.SUB_ADMIN) {
-      if (reportingManagerId && reportingManagerId !== currentUser.id) {
+      if (
+        (reportingManagerId && reportingManagerId !== currentUser.id) ||
+        (subAdminId && subAdminId !== currentUser.id)
+      ) {
         throw new ForbiddenException("Sub-Admins can only assign employees to themselves");
       }
+    }
+  }
+
+  private async assertValidManager(
+    userId: string,
+    managerId: string | null | undefined,
+    roles: Role[],
+  ) {
+    if (!managerId) return;
+    const manager = await this.prisma.user.findUnique({ where: { id: managerId } });
+    if (
+      managerId === userId ||
+      !manager?.isActive ||
+      !roles.includes(manager.role as Role)
+    ) {
+      throw new BadRequestException("Choose an active manager with a suitable role");
     }
   }
 
@@ -362,7 +405,7 @@ export class UsersService {
   }
 
   private generateEmployeeId(): string {
-    return `EMP-${Math.floor(1000 + Math.random() * 9000)}`;
+    return `EMP-${randomInt(100000, 1000000)}`;
   }
 }
 

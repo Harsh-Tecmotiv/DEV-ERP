@@ -9,10 +9,10 @@ export interface ToastProps {
 }
 
 const typeStyles: Record<ToastProps["type"], string> = {
-  success: "bg-green-50 border-green-200 text-green-800",
-  error: "bg-red-50 border-red-200 text-red-800",
-  warning: "bg-amber-50 border-amber-200 text-amber-800",
-  info: "bg-blue-50 border-blue-200 text-blue-800",
+  success: "bg-success-soft border-success/30 text-success",
+  error: "bg-danger-soft border-danger/30 text-danger",
+  warning: "bg-warning-soft border-warning/30 text-warning",
+  info: "bg-info-soft border-info/30 text-info",
 };
 
 const iconMap: Record<ToastProps["type"], React.ElementType> = {

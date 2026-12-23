@@ -22,7 +22,7 @@ Table.displayName = "Table";
 export interface TableHeaderProps extends React.HTMLAttributes<HTMLTableSectionElement> {}
 const TableHeader = React.forwardRef<HTMLTableSectionElement, TableHeaderProps>(
   ({ className, ...props }, ref) => (
-    <thead ref={ref} className={cn("[&_th]:border-b [&_th]:bg-slate-50 [&_th]:text-left [&_th]:text-slate-400 [&_th]:text-xs [&_th]:font-medium [&_th]:uppercase [&_th]:px-4 [&_th]:py-3", className)} {...props} />
+    <thead ref={ref} className={cn("[&_th]:border-b [&_th]:bg-subtle [&_th]:text-left [&_th]:text-muted [&_th]:text-xs [&_th]:font-medium [&_th]:uppercase [&_th]:px-4 [&_th]:py-3", className)} {...props} />
   ),
 );
 TableHeader.displayName = "TableHeader";
@@ -38,7 +38,7 @@ TableBody.displayName = "TableBody";
 export interface TableRowProps extends React.HTMLAttributes<HTMLTableRowElement> {}
 const TableRow = React.forwardRef<HTMLTableRowElement, TableRowProps>(
   ({ className, ...props }, ref) => (
-    <tr ref={ref} className={cn("border-b border-slate-200 hover:bg-slate-50 transition-colors", className)} {...props} />
+    <tr ref={ref} className={cn("border-b border-line hover:bg-subtle transition-colors", className)} {...props} />
   ),
 );
 TableRow.displayName = "TableRow";
@@ -56,7 +56,7 @@ TableCell.displayName = "TableCell";
 export interface TableHeadProps extends React.HTMLAttributes<HTMLTableCellElement> {}
 const TableHead = React.forwardRef<HTMLTableCellElement, TableHeadProps>(
   ({ className, ...props }, ref) => (
-    <th ref={ref} className={cn("p-4 font-medium text-slate-900", className)} {...props} />
+    <th ref={ref} className={cn("p-4 font-medium text-ink", className)} {...props} />
   ),
 );
 TableHead.displayName = "TableHead";

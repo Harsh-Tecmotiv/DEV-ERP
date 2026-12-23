@@ -27,9 +27,11 @@ import { NotificationEventsService } from "./notification-events.service";
 import { PushService } from "./push.service";
 import { NotificationSchedulerService } from "./notification-scheduler.service";
 import { z } from "zod";
+import { isPublicHttpsUrl } from "./push-url";
 
 const subscribeSchema = z.object({
-  endpoint: z.string().url(),
+  // The server POSTs to this address, so it must not reach internal hosts
+  endpoint: z.string().url().refine(isPublicHttpsUrl, "Invalid push endpoint"),
   keys: z.object({
     p256dh: z.string().min(1),
     auth: z.string().min(1),

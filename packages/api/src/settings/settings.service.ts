@@ -1,11 +1,7 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { z } from "zod";
 import { PrismaService } from "../prisma/prisma.service";
-import {
-  DEFAULT_DIFFICULTY_LABELS,
-  DEFAULT_DIFFICULTY_WEIGHTS,
-  DEFAULT_WORKLOAD_THRESHOLDS,
-} from "@erp/shared";
+import { DEFAULT_DIFFICULTY_LABELS, DEFAULT_DIFFICULTY_WEIGHTS, DEFAULT_WORKLOAD_THRESHOLDS, DEFAULT_TIME_ZONE, todayIn } from "@erp/shared";
 
 interface SettingDefinition {
   category: string;
@@ -14,30 +10,17 @@ interface SettingDefinition {
 }
 
 export const SETTING_DEFINITIONS: Record<string, SettingDefinition> = {
-  "organization.name": {
-    category: "Organization",
-    defaultValue: "ERP Personnel",
-    schema: z.string().min(1),
-  },
-  "organization.email": {
-    category: "Organization",
-    defaultValue: "",
-    schema: z.string().email().or(z.literal("")),
-  },
   "organization.timezone": {
     category: "Organization",
-    defaultValue: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    schema: z.string().min(1),
-  },
-  "users.defaultRole": {
-    category: "User management",
-    defaultValue: "EMPLOYEE",
-    schema: z.enum(["SUB_ADMIN", "EMPLOYEE"]),
-  },
-  "users.allowSubAdminInvites": {
-    category: "User management",
-    defaultValue: false,
-    schema: z.boolean(),
+    defaultValue: DEFAULT_TIME_ZONE,
+    schema: z.string().refine((value) => {
+      try {
+        todayIn(value);
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Unknown time zone, use a name such as Asia/Kolkata"),
   },
   "notifications.emailEnabled": {
     category: "Notifications",
@@ -48,36 +31,6 @@ export const SETTING_DEFINITIONS: Record<string, SettingDefinition> = {
     category: "Notifications",
     defaultValue: true,
     schema: z.boolean(),
-  },
-  "notifications.reminderHour": {
-    category: "Notifications",
-    defaultValue: 9,
-    schema: z.number().int().min(0).max(23),
-  },
-  "reporting.workdayHours": {
-    category: "Reporting",
-    defaultValue: 8,
-    schema: z.number().positive().max(24),
-  },
-  "reporting.requireDailyReport": {
-    category: "Reporting",
-    defaultValue: true,
-    schema: z.boolean(),
-  },
-  "reporting.reviewSlaHours": {
-    category: "Reporting",
-    defaultValue: 48,
-    schema: z.number().int().positive(),
-  },
-  "system.itemsPerPage": {
-    category: "System",
-    defaultValue: 20,
-    schema: z.number().int().min(5).max(200),
-  },
-  "system.dateFormat": {
-    category: "System",
-    defaultValue: "yyyy-mm-dd",
-    schema: z.enum(["yyyy-mm-dd", "dd/mm/yyyy", "mm/dd/yyyy"]),
   },
   "workload.gradeWeights": {
     category: "Workload",

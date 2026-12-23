@@ -54,8 +54,11 @@ describe("ExportService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     prisma = mockPrismaService;
+    (prisma as any).subtask ??= { findMany: jest.fn() };
+    (prisma as any).taskBlocker.findMany ??= jest.fn();
     prisma.task.findMany.mockResolvedValue([]);
-    prisma.dailyReport.findMany.mockResolvedValue([]);
+    prisma.subtask.findMany.mockResolvedValue([]);
+    prisma.taskBlocker.findMany.mockResolvedValue([]);
     prisma.user.findMany.mockResolvedValue([]);
     prisma.employeeProfile.findMany.mockResolvedValue([]);
     reportsService = new ReportsService(
@@ -67,74 +70,133 @@ describe("ExportService", () => {
     );
   });
 
-  it("writes a Tasks worksheet with styled headers and real date cells", async () => {
-    prisma.task.findMany.mockResolvedValue([
-      {
-        id: "t1",
-        taskIdentifier: "TASK-0001",
-        title: "Fix login",
-        status: "IN_PROGRESS",
-        priority: "HIGH",
-        assignee: { id: "emp-1", email: "emp@erp.test" },
-        createdBy: { id: "admin-1", email: "admin@erp.test" },
-        startDate: new Date(2026, 11, 1),
-        dueDate: new Date(2026, 11, 10),
-        completedAt: null,
-        estimatedEffort: 4,
-        createdAt: new Date(2026, 11, 1, 9),
-      },
-    ]);
-    const { stream, buffer } = collector();
-
-    await service.writeExport("tasks", admin, {}, stream);
-
-    const workbook = await loadWorkbook(buffer());
-    const sheet = workbook.getWorksheet("Tasks")!;
-    expect(sheet.getRow(1).getCell(1).value).toBe("Task ID");
-    expect(sheet.getRow(1).font?.bold).toBe(true);
-    expect(sheet.getRow(1).fill).toEqual(
-      expect.objectContaining({ type: "pattern" }),
-    );
-    expect(sheet.getRow(2).getCell(7).value).toBe("admin@erp.test");
-    expect(sheet.getRow(2).getCell(8).value).toBeInstanceOf(Date);
-    expect(sheet.getRow(2).getCell(1).value).toBe("TASK-0001");
-  });
-
-  it("forbids employees from exporting employee records", async () => {
-    const { stream } = collector();
-
-    await expect(
-      service.writeExport("employees", employee, {}, stream),
-    ).rejects.toThrow(ForbiddenException);
-  });
-
-  it("forbids employees from exporting team progress", async () => {
-    const { stream } = collector();
-
-    await expect(
-      service.writeExport("team-progress", employee, {}, stream),
-    ).rejects.toThrow(ForbiddenException);
-  });
-
-  it("scopes a Sub-Admin task export to the team", async () => {
-    prisma.employeeProfile.findMany.mockResolvedValue([{ userId: "emp-1" }]);
-    const { stream } = collector();
-
-    await service.writeExport("tasks", subAdmin, {}, stream);
-
-    expect(prisma.task.findMany.mock.calls[0][0].where.assigneeId).toEqual({
-      in: ["emp-1"],
+  const rowsOf = (workbook: ExcelJS.Workbook, name: string) => {
+    const sheet = workbook.getWorksheet(name)!;
+    const headers = (sheet.getRow(1).values as string[]).slice(1);
+    const rows: Record<string, any>[] = [];
+    sheet.eachRow((row, n) => {
+      if (n === 1) return;
+      rows.push(
+        Object.fromEntries(headers.map((h, i) => [h, row.getCell(i + 1).value])),
+      );
     });
+    return rows;
+  };
+
+  const exportReport = async (user: typeof admin, filters = {}) => {
+    const { stream, buffer } = collector();
+    await service.writeExport("work-report", user, filters, stream);
+    return loadWorkbook(buffer());
+  };
+
+  const task = (extra: object) => ({
+    assigneeId: "emp-1",
+    assignee: { email: "jane.doe@erp.test" },
+    project: { name: "Website" },
+    priority: "HIGH",
+    comments: [],
+    ...extra,
   });
 
-  it("never selects password hashes for employee records", async () => {
-    const { stream } = collector();
+  it("has the four sheets with a frozen, filterable header", async () => {
+    const workbook = await exportReport(admin);
 
-    await service.writeExport("employees", admin, {}, stream);
+    expect(workbook.worksheets.map((s) => s.name)).toEqual([
+      "Summary",
+      "Work done",
+      "Still open",
+      "Blockers",
+    ]);
+    for (const sheet of workbook.worksheets) {
+      expect(sheet.views[0]).toMatchObject({ state: "frozen", ySplit: 1 });
+      expect(sheet.autoFilter).toBeTruthy();
+    }
+  });
 
-    expect(prisma.user.findMany.mock.calls[0][0].select).not.toHaveProperty(
-      "passwordHash",
+  it("splits finished and open work and totals it per person", async () => {
+    prisma.user.findMany.mockResolvedValue([
+      { id: "emp-1", email: "jane.doe@erp.test" },
+      { id: "emp-2", email: "idle@erp.test" },
+    ]);
+    prisma.task.findMany.mockResolvedValue([
+      task({
+        title: "Fix login",
+        status: "COMPLETED",
+        dueDate: new Date(2026, 11, 10),
+        completedAt: new Date(2026, 11, 12, 9),
+      }),
+      task({
+        title: "=HYPERLINK(1)",
+        status: "IN_PROGRESS",
+        dueDate: new Date(2020, 0, 1),
+        comments: [{ content: "Halfway", createdAt: new Date(2026, 11, 20) }],
+      }),
+    ]);
+    prisma.subtask.findMany.mockResolvedValue([
+      task({
+        title: "Write tests",
+        status: "BLOCKED",
+        task: { title: "Fix login", project: { name: "Website" } },
+      }),
+    ]);
+
+    const workbook = await exportReport(admin);
+
+    expect(rowsOf(workbook, "Summary")).toEqual([
+      expect.objectContaining({ Person: "Idle", Completed: 0, Overdue: 0 }),
+      expect.objectContaining({
+        Person: "Jane Doe",
+        Completed: 1,
+        "In progress": 1,
+        Blocked: 1,
+        Overdue: 1,
+      }),
+    ]);
+    const [done] = rowsOf(workbook, "Work done");
+    expect(done["Completed on"]).toBeInstanceOf(Date);
+    expect(done["Finished late"]).toBe("Yes");
+    const open = rowsOf(workbook, "Still open");
+    // Text that looks like a formula stays text.
+    expect(open[0]).toMatchObject({
+      Task: "=HYPERLINK(1)",
+      Status: "In progress",
+      Overdue: "Yes",
+      "Latest comment": "Halfway",
+    });
+    expect(rowsOf(workbook, "Blockers")).toEqual([
+      expect.objectContaining({ Subtask: "Write tests" }),
+    ]);
+  });
+
+  it("limits a Sub-Admin to their own team", async () => {
+    prisma.employeeProfile.findMany.mockResolvedValue([{ userId: "emp-1" }]);
+
+    await exportReport(subAdmin);
+
+    for (const query of [prisma.task.findMany, prisma.subtask.findMany]) {
+      expect(query.mock.calls[0][0].where.assigneeId).toEqual({ in: ["emp-1"] });
+    }
+    expect(prisma.taskBlocker.findMany.mock.calls[0][0].where.task.assigneeId).toEqual(
+      { in: ["emp-1"] },
     );
+    await expect(
+      exportReport(subAdmin, { assigneeId: "emp-9" }),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      exportReport(subAdmin, { subAdminId: "sub-9" }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it("forbids employees from exporting anything", async () => {
+    await expect(exportReport(employee)).rejects.toThrow(ForbiddenException);
+  });
+
+  it("leaves out archived projects and deactivated people", async () => {
+    await exportReport(admin);
+
+    const where = prisma.task.findMany.mock.calls[0][0].where;
+    expect(where.project).toEqual({ status: { not: "ARCHIVED" } });
+    expect(where.assignee).toEqual({ isActive: true });
   });
 
   it("reads every batch until a short page arrives", async () => {
@@ -155,17 +217,5 @@ describe("ExportService", () => {
     expect(fetchPage).toHaveBeenCalledTimes(2);
     expect(fetchPage).toHaveBeenNthCalledWith(1, 0, 2);
     expect(fetchPage).toHaveBeenNthCalledWith(2, 2, 2);
-  });
-
-  it("writes a Team Progress worksheet for managers", async () => {
-    prisma.user.findMany.mockResolvedValue([
-      { id: "emp-1", email: "emp@erp.test" },
-    ]);
-    const { stream, buffer } = collector();
-
-    await service.writeExport("team-progress", subAdmin, {}, stream);
-
-    const workbook = await loadWorkbook(buffer());
-    expect(workbook.getWorksheet("Team Progress")).toBeTruthy();
   });
 });

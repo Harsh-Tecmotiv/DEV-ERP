@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { dashboardApi } from "@/lib/api";
@@ -20,7 +21,6 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
-  Calendar,
   LayoutDashboard,
 } from "lucide-react";
 
@@ -65,9 +65,9 @@ export default function SubAdminDashboard() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Team Dashboard</h1>
-          <p className="text-slate-500">
-            Overview of your assigned employees&rsquo; tasks and daily reports.
+          <h1 className="text-2xl font-bold text-ink">Team Dashboard</h1>
+          <p className="text-muted">
+            Overview of your assigned employees&rsquo; tasks and progress.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -77,8 +77,8 @@ export default function SubAdminDashboard() {
           <Button variant="outline" size="sm" onClick={() => navigate("/calendar")}>
             Calendar
           </Button>
-          <Button size="sm" onClick={() => navigate("/daily-reports/manager")}>
-            Review Reports
+          <Button size="sm" onClick={() => navigate("/reports")}>
+            Reports & Exports
           </Button>
         </div>
       </div>
@@ -118,7 +118,7 @@ export default function SubAdminDashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {/* Team task distribution */}
         <Card>
           <CardHeader>
@@ -140,60 +140,15 @@ export default function SubAdminDashboard() {
                 >
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="name" />
-                  <YAxis />
+                  <YAxis allowDecimals={false} />
                   <Tooltip />
-                  <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="value" fill="rgb(var(--c-primary))" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>
 
-        {/* Daily reports status */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Daily Reports</CardTitle>
-            <CardDescription>
-              Submitted vs pending reports from your team
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={[
-                    { name: "Submitted", value: data.dailyReportsSubmitted },
-                    { name: "Pending (Draft)", value: data.dailyReportsPending },
-                  ]}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="value" fill="#10b981" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Team calendar placeholder */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Team Calendar</CardTitle>
-            <CardDescription>
-              Upcoming deadlines and report due dates
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-64 flex items-center justify-center">
-              <div className="text-center">
-                <Calendar className="h-12 w-12 text-slate-300 mx-auto mb-2" />
-                <p className="text-xs text-slate-500">Team calendar view</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -209,45 +164,38 @@ export default function SubAdminDashboard() {
             <div className="space-y-3">
               {data.employeeProgress.length > 0 ? (
                 data.employeeProgress.map((emp: any) => (
-                  <div key={emp.id} className="p-3 rounded-lg border border-slate-200 bg-slate-50">
+                  <div key={emp.id} className="p-3 rounded-lg border border-line bg-subtle">
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-xs font-medium text-blue-600">
+                        <div className="w-6 h-6 rounded-full bg-info-soft flex items-center justify-center text-xs font-medium text-info">
                           {emp.name.charAt(0).toUpperCase()}
                         </div>
-                        <span className="text-sm font-medium text-slate-900">{emp.name}</span>
+                        <span className="text-sm font-medium text-ink">{emp.name}</span>
                       </div>
                       <Badge variant="outline">
                         {emp.tasksAssigned} tasks
                       </Badge>
                     </div>
-                    <div className="w-full bg-slate-200 rounded-full h-2">
+                    <div className="w-full bg-sunken rounded-full h-2">
                       <div
-                        className="bg-primary-600 h-2 rounded-full"
+                        className="bg-primary h-2 rounded-full"
                         style={{
                           width: `${
                             emp.tasksAssigned > 0
-                              ? Math.min(
-                                  Math.round(
-                                    (emp.reportsSubmitted /
-                                      Math.max(emp.tasksAssigned, 1)) *
-                                    100,
-                                  ),
-                                  100,
-                                )
+                              ? Math.round((emp.tasksCompleted / emp.tasksAssigned) * 100)
                               : 0
                           }%`,
                         }}
                       />
                     </div>
-                    <div className="flex justify-between mt-1 text-xs text-slate-500">
+                    <div className="flex justify-between mt-1 text-xs text-muted">
                       <span>{emp.tasksAssigned} tasks assigned</span>
-                      <span>{emp.reportsSubmitted} reports submitted</span>
+                      <span>{emp.tasksCompleted} completed</span>
                     </div>
                   </div>
                 ))
               ) : (
-                <div className="text-center py-8 text-slate-400 text-sm">
+                <div className="text-center py-8 text-muted text-sm">
                   No team members found
                 </div>
               )}
@@ -267,21 +215,21 @@ export default function SubAdminDashboard() {
             <div className="space-y-3">
               {data.upcomingDeadlines.length > 0 ? (
                 data.upcomingDeadlines.map((item: any) => (
-                  <div key={item.id} className="flex items-center justify-between p-3 rounded-lg border border-slate-100 bg-slate-50">
+                  <div key={item.id} className="flex items-center justify-between p-3 rounded-lg border border-line bg-subtle">
                     <div className="flex items-center gap-3">
-                      <Clock className="h-4 w-4 text-slate-400" />
+                      <Clock className="h-4 w-4 text-muted" />
                       <div>
-                        <div className="text-sm font-medium text-slate-900">{item.title}</div>
-                        <div className="text-xs text-slate-500">{item.assignee}</div>
+                        <div className="text-sm font-medium text-ink">{item.title}</div>
+                        <div className="text-xs text-muted">{item.assignee}</div>
                       </div>
                     </div>
-                    <div className="text-xs text-slate-500">
-                      {new Date(item.dueDate).toLocaleDateString()}
+                    <div className="text-xs text-muted">
+                      {formatDate(item.dueDate)}
                     </div>
                   </div>
                 ))
               ) : (
-                <div className="text-center py-8 text-slate-400 text-sm">
+                <div className="text-center py-8 text-muted text-sm">
                   No upcoming deadlines
                 </div>
               )}
@@ -302,22 +250,22 @@ export default function SubAdminDashboard() {
                     {data.projectStats.total} projects · {data.subtaskStats?.completed ?? 0}/{data.subtaskStats?.total ?? 0} subtasks done · {data.overdueTasks ?? 0} overdue
                   </CardDescription>
                 </div>
-                <Link to="/projects" className="text-xs font-medium text-primary-600 hover:underline">
+                <Link to="/projects" className="text-xs font-medium text-primary hover:underline">
                   View projects
                 </Link>
               </CardHeader>
               <CardContent className="grid grid-cols-3 gap-2 text-center text-xs">
-                <div className="rounded-lg bg-blue-50 p-2.5">
-                  <div className="text-lg font-bold text-blue-700">{data.projectStats.active ?? 0}</div>
-                  <div className="text-blue-600">Active</div>
+                <div className="rounded-lg bg-info-soft p-2.5">
+                  <div className="text-lg font-bold text-info">{data.projectStats.active ?? 0}</div>
+                  <div className="text-info">Active</div>
                 </div>
-                <div className="rounded-lg bg-amber-50 p-2.5">
-                  <div className="text-lg font-bold text-amber-700">{data.projectStats.onHold ?? 0}</div>
-                  <div className="text-amber-600">On Hold</div>
+                <div className="rounded-lg bg-warning-soft p-2.5">
+                  <div className="text-lg font-bold text-warning">{data.projectStats.onHold ?? 0}</div>
+                  <div className="text-warning">On Hold</div>
                 </div>
-                <div className="rounded-lg bg-emerald-50 p-2.5">
-                  <div className="text-lg font-bold text-emerald-700">{data.projectStats.completed ?? 0}</div>
-                  <div className="text-emerald-600">Completed</div>
+                <div className="rounded-lg bg-success-soft p-2.5">
+                  <div className="text-lg font-bold text-success">{data.projectStats.completed ?? 0}</div>
+                  <div className="text-success">Completed</div>
                 </div>
               </CardContent>
             </Card>
@@ -332,28 +280,28 @@ export default function SubAdminDashboard() {
                     {data.workloadOverview.summary?.totalEmployees ?? 0} team members
                   </CardDescription>
                 </div>
-                <Link to="/workload" className="text-xs font-medium text-primary-600 hover:underline">
+                <Link to="/workload" className="text-xs font-medium text-primary hover:underline">
                   Open workload
                 </Link>
               </CardHeader>
               <CardContent className="grid grid-cols-3 gap-2 text-center text-xs">
-                <div className="rounded-lg bg-emerald-50 p-2.5">
-                  <div className="text-lg font-bold text-emerald-700">
+                <div className="rounded-lg bg-success-soft p-2.5">
+                  <div className="text-lg font-bold text-success">
                     {data.workloadOverview.summary?.normalCount ?? 0}
                   </div>
-                  <div className="text-emerald-600">Normal</div>
+                  <div className="text-success">Normal</div>
                 </div>
-                <div className="rounded-lg bg-amber-50 p-2.5">
-                  <div className="text-lg font-bold text-amber-700">
+                <div className="rounded-lg bg-warning-soft p-2.5">
+                  <div className="text-lg font-bold text-warning">
                     {data.workloadOverview.summary?.highCount ?? 0}
                   </div>
-                  <div className="text-amber-600">High</div>
+                  <div className="text-warning">High</div>
                 </div>
-                <div className="rounded-lg bg-red-50 p-2.5">
-                  <div className="text-lg font-bold text-red-700">
+                <div className="rounded-lg bg-danger-soft p-2.5">
+                  <div className="text-lg font-bold text-danger">
                     {data.workloadOverview.summary?.overloadedCount ?? 0}
                   </div>
-                  <div className="text-red-600">Overloaded</div>
+                  <div className="text-danger">Overloaded</div>
                 </div>
               </CardContent>
             </Card>
@@ -368,14 +316,14 @@ function SubAdminDashboardSkeleton() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-bold text-slate-900 animate-pulse">Team Dashboard</h1>
-        <p className="text-slate-500 animate-pulse">Loading team data&hellip;</p>
+        <h1 className="text-2xl font-bold text-ink animate-pulse">Team Dashboard</h1>
+        <p className="text-muted animate-pulse">Loading team data&hellip;</p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="p-5 rounded-xl border border-slate-200 bg-white">
-            <div className="h-4 w-24 bg-slate-200 rounded animate-pulse" />
-            <div className="mt-4 h-8 w-32 bg-slate-200 rounded animate-pulse" />
+          <div key={i} className="p-5 rounded-xl border border-line bg-surface">
+            <div className="h-4 w-24 bg-sunken rounded animate-pulse" />
+            <div className="mt-4 h-8 w-32 bg-sunken rounded animate-pulse" />
           </div>
         ))}
       </div>
@@ -386,9 +334,9 @@ function SubAdminDashboardSkeleton() {
 function DashboardError({ error }: { error: string }) {
   return (
     <div className="flex flex-col items-center justify-center min-h-[300px]">
-      <AlertCircle className="h-12 w-12 text-red-500 mb-4" />
-      <h2 className="text-lg font-medium text-slate-900">Failed to load dashboard</h2>
-      <p className="text-sm text-slate-500 text-center max-w-md">{error}</p>
+      <AlertCircle className="h-12 w-12 text-danger mb-4" />
+      <h2 className="text-lg font-medium text-ink">Failed to load dashboard</h2>
+      <p className="text-sm text-muted text-center max-w-md">{error}</p>
     </div>
   );
 }
@@ -396,9 +344,9 @@ function DashboardError({ error }: { error: string }) {
 function DashboardEmpty() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[300px]">
-      <LayoutDashboard className="h-12 w-12 text-slate-300 mb-4" />
-      <h2 className="text-lg font-medium text-slate-900">No data available</h2>
-      <p className="text-sm text-slate-500 text-center">
+      <LayoutDashboard className="h-12 w-12 text-muted mb-4" />
+      <h2 className="text-lg font-medium text-ink">No data available</h2>
+      <p className="text-sm text-muted text-center">
         Dashboard data could not be loaded.
       </p>
     </div>

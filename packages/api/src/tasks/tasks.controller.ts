@@ -13,7 +13,7 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "../auth/guards/auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
-import { Role } from "@erp/shared";
+import { Role, calendarDateSchema } from "@erp/shared";
 import { TasksService } from "./tasks.service";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { Auth } from "../common/decorators/auth.decorator";
@@ -33,8 +33,8 @@ const createExtendedTaskSchema = z.object({
   status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"]).optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
   difficultyGrade: z.enum(["A", "B", "C", "D", "E"]).optional().nullable(),
-  startDate: z.string().datetime().optional().nullable(),
-  dueDate: z.string().datetime().optional().nullable(),
+  startDate: calendarDateSchema.optional().nullable(),
+  dueDate: calendarDateSchema.optional().nullable(),
   estimatedEffort: z.number().positive().optional(),
   assigneeId: z.string().uuid("Invalid assignee"),
   acknowledgeWorkloadWarning: z.boolean().optional(),

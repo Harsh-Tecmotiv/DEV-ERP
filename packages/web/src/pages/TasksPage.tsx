@@ -1,3 +1,5 @@
+import { CompleteOverrideModal, needsSubtaskOverride } from "@/components/tasks/CompleteOverrideModal";
+import { formatDate } from "@/lib/calendar";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -33,7 +35,6 @@ import {
 } from "lucide-react";
 
 const PAGE_SIZE = 20;
-const BOARD_LIMIT = 100;
 
 function statusBadge(status: string) {
   switch (status) {
@@ -56,6 +57,7 @@ export default function TasksPage() {
   const [status, setStatus] = useState("");
   const [priority, setPriority] = useState("");
   const [view, setView] = useState<"board" | "table">("board");
+  const [override, setOverride] = useState<{ taskId: string; message: string } | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -94,12 +96,15 @@ export default function TasksPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await tasksApi.list({
-        page: view === "board" ? 1 : page,
-        limit: view === "board" ? BOARD_LIMIT : PAGE_SIZE,
+      const filters = {
         status: status || undefined,
         priority: priority || undefined,
-      });
+      };
+      // The board has no paging, so it needs every task
+      const res =
+        view === "board"
+          ? await tasksApi.listAll(filters)
+          : await tasksApi.list({ ...filters, page, limit: PAGE_SIZE });
       setTasks(res.tasks);
       setTotal(res.total);
     } catch (err: any) {
@@ -146,8 +151,8 @@ export default function TasksPage() {
     setCreateOpen(true);
     try {
       const [usersRes, projRes] = await Promise.all([
-        usersApi.list({ isActive: true, limit: 100 }),
-        projectsApi.list({ limit: 100 }),
+        usersApi.listAll({ isActive: true }),
+        projectsApi.listAll(),
       ]);
       setAssignees(usersRes.users || []);
       if (!taskAssigneeId && usersRes.users?.length > 0) {
@@ -176,7 +181,7 @@ export default function TasksPage() {
       description: taskDesc.trim() || undefined,
       priority: taskPriority,
       ...(isManager ? { difficultyGrade: taskDifficulty } : {}),
-      dueDate: taskDueDate ? new Date(taskDueDate).toISOString() : null,
+      dueDate: taskDueDate || null,
       assigneeId: taskAssigneeId || user?.id || "",
     };
 
@@ -215,7 +220,7 @@ export default function TasksPage() {
         description: taskDesc.trim() || undefined,
         priority: taskPriority,
         difficultyGrade: taskDifficulty,
-        dueDate: taskDueDate ? new Date(taskDueDate).toISOString() : null,
+        dueDate: taskDueDate || null,
         assigneeId: taskAssigneeId || user?.id || "",
       });
       setWarningOpen(true);
@@ -268,7 +273,11 @@ export default function TasksPage() {
       }
       await load();
     } catch (err: any) {
-      setError(err?.message || "Could not move the task");
+      if (user?.role !== "EMPLOYEE" && needsSubtaskOverride(err)) {
+        setOverride({ taskId, message: err.message });
+      } else {
+        setError(err?.message || "Could not move the task");
+      }
     } finally {
       setMovingId(null);
     }
@@ -297,8 +306,8 @@ export default function TasksPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Tasks</h1>
-          <p className="text-slate-500">
+          <h1 className="text-2xl font-bold text-ink">Tasks</h1>
+          <p className="text-muted">
             Tasks you can see, based on your role.
           </p>
         </div>
@@ -306,14 +315,14 @@ export default function TasksPage() {
           <Button onClick={() => void openCreateModal()}>
             <Plus className="mr-1.5 h-4 w-4" /> New task
           </Button>
-          <div className="flex rounded-lg border border-line bg-white p-1">
+          <div className="flex rounded-lg border border-line bg-surface p-1">
           <button
             type="button"
             onClick={() => setView("board")}
             className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
               view === "board"
-                ? "bg-primary-600 text-white"
-                : "text-ink-500 hover:bg-slate-100"
+                ? "bg-primary text-on-accent"
+                : "text-ink-soft hover:bg-subtle"
             }`}
           >
             <LayoutGrid className="h-4 w-4" /> Board
@@ -323,8 +332,8 @@ export default function TasksPage() {
             onClick={() => setView("table")}
             className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
               view === "table"
-                ? "bg-primary-600 text-white"
-                : "text-ink-500 hover:bg-slate-100"
+                ? "bg-primary text-on-accent"
+                : "text-ink-soft hover:bg-subtle"
             }`}
           >
             <List className="h-4 w-4" /> Table
@@ -340,7 +349,7 @@ export default function TasksPage() {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+          className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
         >
           <option value="">All statuses</option>
           <option value="TODO">To do</option>
@@ -354,7 +363,7 @@ export default function TasksPage() {
             setPriority(e.target.value);
             setPage(1);
           }}
-          className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+          className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
         >
           <option value="">All priorities</option>
           <option value="LOW">Low</option>
@@ -362,13 +371,13 @@ export default function TasksPage() {
           <option value="HIGH">High</option>
           <option value="CRITICAL">Critical</option>
         </select>
-        <span className="text-xs text-ink-400 sm:ml-auto">
+        <span className="text-xs text-muted sm:ml-auto">
           {total} task(s)
         </span>
       </div>
 
       {error ? (
-        <div className="flex items-center gap-2 rounded-lg border border-red-100 bg-red-50/50 px-3 py-2 text-sm text-red-700">
+        <div className="flex items-center gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
           <AlertCircle className="h-4 w-4 shrink-0" />
           {error}
           <button
@@ -386,7 +395,7 @@ export default function TasksPage() {
             {Array.from({ length: 3 }).map((_, i) => (
               <div
                 key={i}
-                className="h-64 animate-pulse rounded-xl border border-slate-100 bg-slate-50"
+                className="h-64 animate-pulse rounded-xl border border-line bg-subtle"
               />
             ))}
           </div>
@@ -415,36 +424,36 @@ export default function TasksPage() {
           </CardHeader>
           <CardContent>
             {loading ? (
-              <div className="py-10 text-center text-sm text-slate-400">
+              <div className="py-10 text-center text-sm text-muted">
                 Loading tasks…
               </div>
             ) : tasks.length === 0 ? (
               <div className="py-12 text-center">
-                <ClipboardList className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-                <p className="text-sm text-slate-400">No tasks found</p>
+                <ClipboardList className="mx-auto mb-3 h-10 w-10 text-muted" />
+                <p className="text-sm text-muted">No tasks found</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200">
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-slate-400">
+                    <tr className="border-b border-line">
+                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-muted">
                         Task
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-slate-400">
+                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-muted">
                         Status
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-slate-400">
+                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-muted">
                         Priority
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-slate-400">
+                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-muted">
                         Assignee
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-slate-400">
+                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-muted">
                         Due
                       </th>
                       {isAdmin ? (
-                        <th className="px-4 py-3 text-right text-xs font-medium uppercase text-slate-400">
+                        <th className="px-4 py-3 text-right text-xs font-medium uppercase text-muted">
                           Actions
                         </th>
                       ) : null}
@@ -454,31 +463,31 @@ export default function TasksPage() {
                     {tasks.map((task) => (
                       <tr
                         key={task.id}
-                        className="border-b border-slate-100 hover:bg-slate-50"
+                        className="border-b border-line hover:bg-subtle"
                       >
                         <td className="px-4 py-3">
                           <Link
                             to={`/tasks/${task.id}`}
-                            className="font-medium text-slate-900 hover:text-primary-600"
+                            className="font-medium text-ink hover:text-primary"
                           >
                             {task.title}
                           </Link>
-                          <div className="font-mono text-xs text-slate-400">
+                          <div className="font-mono text-xs text-muted">
                             {task.taskIdentifier}
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           {statusBadge(task.status)}
                         </td>
-                        <td className="px-4 py-3 text-sm text-slate-600">
+                        <td className="px-4 py-3 text-sm text-ink-soft">
                           {task.priority}
                         </td>
-                        <td className="px-4 py-3 text-sm text-slate-600">
+                        <td className="px-4 py-3 text-sm text-ink-soft">
                           {task.assignee?.email}
                         </td>
-                        <td className="px-4 py-3 text-sm text-slate-500">
+                        <td className="px-4 py-3 text-sm text-muted">
                           {task.dueDate
-                            ? new Date(task.dueDate).toLocaleDateString()
+                            ? formatDate(task.dueDate)
                             : "—"}
                         </td>
                         {isAdmin ? (
@@ -486,7 +495,7 @@ export default function TasksPage() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="text-red-600 hover:bg-red-50"
+                              className="text-danger hover:bg-danger-soft"
                               onClick={() => {
                                 setDeleteError(null);
                                 setDeletingTask({ id: task.id, title: task.title });
@@ -504,7 +513,7 @@ export default function TasksPage() {
             )}
 
             <div className="mt-4 flex items-center justify-between">
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted">
                 Page {page} of {totalPages}
               </p>
               <div className="flex gap-2">
@@ -533,29 +542,29 @@ export default function TasksPage() {
       {/* Create Task Modal */}
       {createOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4 backdrop-blur-sm"
           onClick={() => !creating && setCreateOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-xl"
+            className="w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-semibold text-slate-900">Create Task</h2>
+            <h2 className="text-lg font-semibold text-ink">Create Task</h2>
             <form onSubmit={handleCreateTask} className="mt-4 space-y-4">
               {createError ? (
-                <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">
+                <div className="rounded-lg bg-danger-soft p-3 text-xs text-danger">
                   {createError}
                 </div>
               ) : null}
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Project *
                 </label>
                 <select
                   required
                   value={taskProjectId}
                   onChange={(e) => setTaskProjectId(e.target.value)}
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                 >
                   <option value="">Select project...</option>
                   {projectsList.map((p) => (
@@ -566,7 +575,7 @@ export default function TasksPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Title
                 </label>
                 <input
@@ -575,11 +584,11 @@ export default function TasksPage() {
                   value={taskTitle}
                   onChange={(e) => setTaskTitle(e.target.value)}
                   placeholder="Implement API endpoint"
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Description (optional)
                 </label>
                 <textarea
@@ -587,18 +596,18 @@ export default function TasksPage() {
                   value={taskDesc}
                   onChange={(e) => setTaskDesc(e.target.value)}
                   placeholder="Details and acceptance criteria"
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm"
+                  className="w-full rounded-lg border border-line-strong bg-surface p-3 text-sm"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Priority
                   </label>
                   <select
                     value={taskPriority}
                     onChange={(e) => setTaskPriority(e.target.value)}
-                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                   >
                     <option value="LOW">Low</option>
                     <option value="MEDIUM">Medium</option>
@@ -607,26 +616,26 @@ export default function TasksPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Due Date
                   </label>
                   <input
                     type="date"
                     value={taskDueDate}
                     onChange={(e) => setTaskDueDate(e.target.value)}
-                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                   />
                 </div>
               </div>
               {isManager ? (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Difficulty Grade (Managers Only)
                   </label>
                   <select
                     value={taskDifficulty}
                     onChange={(e) => setTaskDifficulty(e.target.value)}
-                    className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                   >
                     <option value="A">A — Very High (5 pts)</option>
                     <option value="B">B — High (4 pts)</option>
@@ -637,14 +646,14 @@ export default function TasksPage() {
                 </div>
               ) : null}
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Assignee
                 </label>
                 <select
                   value={taskAssigneeId}
                   onChange={(e) => setTaskAssigneeId(e.target.value)}
                   disabled={user?.role === "EMPLOYEE"}
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-100"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm disabled:bg-subtle"
                 >
                   {assignees.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -657,10 +666,10 @@ export default function TasksPage() {
                 <div
                   className={`rounded-lg border p-2.5 text-xs ${
                     assessment.projectedLevel === "OVERLOADED"
-                      ? "border-red-200 bg-red-50 text-red-700"
+                      ? "border-danger/30 bg-danger-soft text-danger"
                       : assessment.projectedLevel === "HIGH"
-                        ? "border-amber-200 bg-amber-50 text-amber-700"
-                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        ? "border-warning/30 bg-warning-soft text-warning"
+                        : "border-success/30 bg-success-soft text-success"
                   }`}
                 >
                   Workload: <strong>{assessment.totalScore} → {assessment.projectedScore} pts</strong> ({assessment.projectedLevel}) · {assessment.activeTasksCount} tasks, {assessment.activeSubtasksCount} subtasks
@@ -687,27 +696,27 @@ export default function TasksPage() {
       {/* Block Task Modal */}
       {blockingTaskId ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4 backdrop-blur-sm"
           onClick={() => !blocking && setBlockingTaskId(null)}
         >
           <div
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-xl"
+            className="w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-ink">
               Mark Task as Blocked
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted">
               Provide the dependency details so your manager is notified.
             </p>
             <form onSubmit={handleConfirmBlock} className="mt-4 space-y-4">
               {blockError ? (
-                <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">
+                <div className="rounded-lg bg-danger-soft p-3 text-xs text-danger">
                   {blockError}
                 </div>
               ) : null}
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Reason for blocking
                 </label>
                 <input
@@ -716,11 +725,11 @@ export default function TasksPage() {
                   value={blockReason}
                   onChange={(e) => setBlockReason(e.target.value)}
                   placeholder="Waiting for API schema approval"
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Blocked by person / team
                 </label>
                 <input
@@ -729,18 +738,18 @@ export default function TasksPage() {
                   value={blockedByPerson}
                   onChange={(e) => setBlockedByPerson(e.target.value)}
                   placeholder="Backend Team / Jane Doe"
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Additional explanation (optional)
                 </label>
                 <textarea
                   rows={2}
                   value={blockDescription}
                   onChange={(e) => setBlockDescription(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm"
+                  className="w-full rounded-lg border border-line-strong bg-surface p-3 text-sm"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -764,23 +773,23 @@ export default function TasksPage() {
       {/* Delete Task Confirmation Modal */}
       {deletingTask ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/40 p-4 backdrop-blur-sm"
           onClick={() => !deleting && setDeletingTask(null)}
         >
           <div
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-xl"
+            className="w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-semibold text-slate-900">Delete Task</h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <h2 className="text-lg font-semibold text-ink">Delete Task</h2>
+            <p className="mt-1 text-sm text-ink-soft">
               Are you sure you want to permanently delete{" "}
-              <span className="font-medium text-slate-900">
+              <span className="font-medium text-ink">
                 {deletingTask.title}
               </span>
               ?
             </p>
             {deleteError ? (
-              <div className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">
+              <div className="mt-3 rounded-lg bg-danger-soft p-3 text-xs text-danger">
                 {deleteError}
               </div>
             ) : null}
@@ -805,6 +814,22 @@ export default function TasksPage() {
           </div>
         </div>
       ) : null}
+      <CompleteOverrideModal
+        message={override?.message ?? null}
+        onClose={() => setOverride(null)}
+        onConfirm={async (reason) => {
+          try {
+            await tasksApi.updateStatus(override!.taskId, "COMPLETED", {
+              overrideIncompleteSubtasks: true,
+              incompleteSubtasksOverrideReason: reason,
+            });
+            await load();
+          } catch (err: any) {
+            setError(err?.message || "Could not move the task");
+          }
+          setOverride(null);
+        }}
+      />
       <WorkloadWarningModal
         open={warningOpen}
         assessment={assessment}

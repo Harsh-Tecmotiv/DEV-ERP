@@ -3,7 +3,7 @@ services:
     name: erp-personnel
     runtime: node
     plan: starter
-    buildCommand: npm ci && npx prisma generate && npm run build
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
     startCommand: npx prisma migrate deploy && node packages/api/dist/main
     healthCheckPath: /api/v1/health
     envVars:
@@ -11,13 +11,13 @@ services:
         value: production
       - key: DATABASE_URL
         sync: false
-      - key: SESSION_SECRET
-        generateValue: true
       - key: APP_URL
         sync: false
-      - key: API_URL
-        sync: false
       - key: CORS_ORIGIN
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: BREVO_API_KEY
         sync: false
       - key: SMTP_HOST
         sync: false

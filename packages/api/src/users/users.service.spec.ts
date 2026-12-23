@@ -131,6 +131,7 @@ describe("UsersService", () => {
         employeeProfile: {
           ...employee.employeeProfile,
           subAdminId: "sub-2",
+          reportingManagerId: "sub-2",
         },
       };
       prisma.user.findUnique.mockResolvedValue(otherEmployee);
@@ -159,7 +160,9 @@ describe("UsersService", () => {
         },
       };
 
-      prisma.user.findUnique.mockResolvedValue(target);
+      prisma.user.findUnique.mockImplementation(async ({ where }: any) =>
+        where.id === "admin-1" ? admin : target,
+      );
       prisma.user.update.mockResolvedValue(target);
       prisma.employeeProfile.update.mockResolvedValue({});
       prisma.$transaction.mockImplementation(async (input: any) => {
@@ -222,6 +225,37 @@ describe("UsersService", () => {
         where: { userId: "emp-1" },
       });
       expect(result.isActive).toBe(false);
+    });
+  });
+
+  describe("updateUser - account protection", () => {
+    it("stops a Sub-Admin changing a team member's email or status", async () => {
+      prisma.user.findUnique.mockResolvedValue(employee);
+      await expect(
+        service.updateUser("emp-1", { email: "mine@x.com" }, subAdmin),
+      ).rejects.toThrow("Only Admins");
+      await expect(
+        service.updateUser("emp-1", { isActive: false }, subAdmin),
+      ).rejects.toThrow("Only Admins");
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it("stops an Admin deactivating themselves", async () => {
+      prisma.user.findUnique.mockResolvedValue(admin);
+      await expect(
+        service.updateUser("admin-1", { isActive: false }, admin),
+      ).rejects.toThrow("your own account");
+    });
+  });
+
+  describe("updateUser - manager assignment", () => {
+    it("rejects an employee as manager", async () => {
+      prisma.user.findUnique
+        .mockResolvedValueOnce(employee)
+        .mockResolvedValueOnce({ id: "emp-2", role: Role.EMPLOYEE, isActive: true });
+      await expect(
+        service.updateUser("emp-1", { reportingManagerId: "emp-2" }, admin),
+      ).rejects.toThrow("active manager");
     });
   });
 });

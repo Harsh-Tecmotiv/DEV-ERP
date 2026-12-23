@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import {
   CheckSquare,
-  FileText,
+  CalendarDays,
   FolderKanban,
   LayoutDashboard,
   Menu,
@@ -34,7 +34,7 @@ function getMobileNav(role?: string) {
     { to: "/dashboard", label: "Home", icon: LayoutDashboard },
     { to: "/projects", label: "Projects", icon: FolderKanban },
     { to: "/tasks", label: "Tasks", icon: CheckSquare },
-    { to: "/daily-report", label: "Report", icon: FileText },
+    { to: "/calendar", label: "Calendar", icon: CalendarDays },
   ];
 }
 
@@ -47,7 +47,7 @@ export default function MainLayout() {
   if (isLoading) {
     return (
       <div className="grid min-h-screen place-items-center bg-paper">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-primary-600" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-primary" />
       </div>
     );
   }
@@ -61,15 +61,18 @@ export default function MainLayout() {
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="md:pl-64">
         <TopNav onMenuClick={() => setSidebarOpen(true)} />
-        <main className="mx-auto max-w-[1200px] px-3 py-4 pb-24 sm:px-6 sm:py-6 md:pb-8 lg:px-8 lg:py-8">
-          <Outlet />
+        <main className="w-full px-3 py-4 pb-24 sm:px-6 sm:py-6 md:pb-8 lg:px-8 lg:py-8 2xl:px-10">
+          {/* Keeps the menus on screen while a page's code is loading */}
+          <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
       {/* Mobile bottom navigation bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-line bg-white/95 px-2 backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-line bg-surface/95 px-2 backdrop-blur-md md:hidden"
       >
         {mobileNav.map((item) => {
           const Icon = item.icon;
@@ -82,7 +85,7 @@ export default function MainLayout() {
               key={item.to}
               to={item.to}
               className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium transition-colors ${
-                active ? "text-primary-600" : "text-ink-400 hover:text-ink"
+                active ? "text-primary" : "text-muted hover:text-ink"
               }`}
             >
               <Icon className="h-5 w-5" />
@@ -93,7 +96,7 @@ export default function MainLayout() {
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
-          className="flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium text-ink-400 hover:text-ink"
+          className="flex flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium text-muted hover:text-ink"
         >
           <Menu className="h-5 w-5" />
           <span>More</span>

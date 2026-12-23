@@ -12,8 +12,7 @@ import {
   Role,
   TaskPriority,
   TaskStatus,
-  WorkloadLevel,
-} from "@erp/shared";
+  WorkloadLevel, toCalendarDate } from "@erp/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationService } from "../notifications/notification.service";
 import { WorkloadService } from "../workload/workload.service";
@@ -25,13 +24,6 @@ interface CurrentUser {
   email: string;
   role: Role;
   isActive: boolean;
-}
-
-function toLocalMidnight(value?: string | null): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 function stripRestrictedFields<T extends Record<string, any>>(
@@ -61,7 +53,8 @@ export class SubtasksService {
   private async nextSubtaskIdentifier(): Promise<string> {
     const latest = await this.prisma.subtask.findFirst({
       where: { subtaskIdentifier: { startsWith: "SUB-" } },
-      orderBy: { subtaskIdentifier: "desc" },
+      // Newest row, not highest string: "9999" sorts above "10000"
+      orderBy: { createdAt: "desc" },
       select: { subtaskIdentifier: true },
     });
     const match = /^SUB-(\d+)$/.exec(latest?.subtaskIdentifier ?? "");
@@ -93,6 +86,7 @@ export class SubtasksService {
     currentUser: CurrentUser,
     options: {
       difficultyGrade?: DifficultyGrade | null;
+      weightShare?: number;
       excludeSubtaskId?: string;
       acknowledgeWorkloadWarning?: boolean;
     },
@@ -103,6 +97,7 @@ export class SubtasksService {
       currentUser,
       {
         difficultyGrade: options.difficultyGrade,
+        weightShare: options.weightShare,
         excludeSubtaskId: options.excludeSubtaskId,
       },
     );
@@ -158,13 +153,23 @@ export class SubtasksService {
     }
 
     const parentTask = await assertTaskAccess(this.prisma, taskId, currentUser);
+    if ((parentTask as any).status === TaskStatus.COMPLETED) {
+      throw new BadRequestException("Reopen the task before adding subtasks");
+    }
     await this.validateAssignee(data.assigneeId, currentUser);
 
     const effectiveGrade =
       (data.difficultyGrade as DifficultyGrade | undefined) ?? null;
 
+    // An ungraded subtask counts as its share of the task's grade.
+    const inherited = effectiveGrade
+      ? null
+      : ((parentTask as any).difficultyGrade as DifficultyGrade | null);
     await this.checkWorkloadBeforeAssign(data.assigneeId, currentUser, {
-      difficultyGrade: effectiveGrade,
+      difficultyGrade: effectiveGrade ?? inherited,
+      weightShare: inherited
+        ? (await this.prisma.subtask.count({ where: { taskId } })) + 1
+        : 1,
       acknowledgeWorkloadWarning: data.acknowledgeWorkloadWarning,
     });
 
@@ -179,8 +184,8 @@ export class SubtasksService {
         difficultyGrade: effectiveGrade,
         workloadOverrideAcknowledged: Boolean(data.acknowledgeWorkloadWarning),
         workloadOverrideReason: data.workloadOverrideReason?.trim() || null,
-        startDate: toLocalMidnight(data.startDate),
-        dueDate: toLocalMidnight(data.dueDate),
+        startDate: toCalendarDate(data.startDate),
+        dueDate: toCalendarDate(data.dueDate),
         completedAt:
           data.status === TaskStatus.COMPLETED ? new Date() : null,
         assigneeId: data.assigneeId,
@@ -252,7 +257,7 @@ export class SubtasksService {
     const existing = await this.prisma.subtask.findUnique({
       where: { id },
       include: {
-        task: { select: { id: true, title: true, assigneeId: true, createdById: true } },
+        task: { select: { id: true, title: true, assigneeId: true, createdById: true, status: true } },
         assignee: { select: { id: true, email: true } },
       },
     });
@@ -262,6 +267,14 @@ export class SubtasksService {
     }
 
     await assertTaskAccess(this.prisma, existing.taskId, currentUser);
+
+    if (
+      existing.task?.status === TaskStatus.COMPLETED &&
+      data.status !== undefined &&
+      data.status !== TaskStatus.COMPLETED
+    ) {
+      throw new BadRequestException("Reopen the task before reopening its subtasks");
+    }
 
     if (currentUser.role === Role.EMPLOYEE) {
       if (existing.assigneeId !== currentUser.id) {
@@ -307,10 +320,10 @@ export class SubtasksService {
         }),
         ...(data.assigneeId !== undefined && { assigneeId: data.assigneeId }),
         ...(data.startDate !== undefined && {
-          startDate: toLocalMidnight(data.startDate),
+          startDate: toCalendarDate(data.startDate),
         }),
         ...(data.dueDate !== undefined && {
-          dueDate: toLocalMidnight(data.dueDate),
+          dueDate: toCalendarDate(data.dueDate),
         }),
         ...(data.acknowledgeWorkloadWarning
           ? {

@@ -1,4 +1,6 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { ForbiddenException,
+  Injectable,
+  NotFoundException, Logger } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { EmailService } from "./email.service";
 import { NotificationEventsService } from "./notification-events.service";
@@ -72,9 +74,18 @@ export class NotificationService {
       });
     }
 
+    // An Admin can switch a channel off for the whole organisation.
+    const stored =
+      (await this.prisma.systemSetting.findMany({
+        where: {
+          key: { in: ["notifications.emailEnabled", "notifications.pushEnabled"] },
+        },
+      })) ?? [];
+    const off = new Set(stored.filter((s) => s.value === false).map((s) => s.key));
+
     // Browser push and email are best-effort side effects: the row is already
     // persisted, so a slow or failing delivery must not fail the request.
-    if (preferences.push !== false) {
+    if (preferences.push !== false && !off.has("notifications.pushEnabled")) {
       void this.pushService
         .sendToUser(data.userId, {
           title: notification.title,
@@ -91,7 +102,7 @@ export class NotificationService {
     }
 
     const email = notification.user?.email;
-    if (email && preferences.email !== false) {
+    if (email && preferences.email !== false && !off.has("notifications.emailEnabled")) {
       void this.emailService
         .sendNotification(email, notification.title, notification.content)
         .catch((err: any) =>
@@ -148,26 +159,6 @@ export class NotificationService {
     return created;
   }
 
-  /** Who should hear about an employee's daily report. */
-  async getReportRecipients(employeeId: string): Promise<string[]> {
-    const [profile, admins] = await Promise.all([
-      this.prisma.employeeProfile.findUnique({
-        where: { userId: employeeId },
-      }),
-      this.prisma.user.findMany({
-        where: { role: Role.ADMIN, isActive: true },
-        select: { id: true },
-      }),
-    ]);
-
-    const ids = new Set<string>();
-    if (profile?.reportingManagerId) ids.add(profile.reportingManagerId);
-    if (profile?.subAdminId) ids.add(profile.subAdminId);
-    for (const admin of admins) ids.add(admin.id);
-    ids.delete(employeeId);
-    return [...ids];
-  }
-
   /** The direct managers of an employee (Sub-Admin and/or reporting manager). */
   async getManagerIdsForEmployee(employeeId: string): Promise<string[]> {
     const profile = await this.prisma.employeeProfile.findUnique({
@@ -222,11 +213,11 @@ export class NotificationService {
     });
 
     if (!notification) {
-      throw new Error("Notification not found");
+      throw new NotFoundException("Notification not found");
     }
 
     if (notification.userId !== userId) {
-      throw new Error("You cannot mark this notification as read");
+      throw new ForbiddenException("You cannot mark this notification as read");
     }
 
     const updated = await this.prisma.notification.update({

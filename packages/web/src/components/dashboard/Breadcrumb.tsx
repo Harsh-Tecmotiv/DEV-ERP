@@ -39,19 +39,19 @@ export function Breadcrumb() {
   });
 
   return (
-    <nav className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-200 mb-6">
+    <nav className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-line mb-6">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {unique.map((item, index) => {
           const isLast = index === unique.length - 1;
           return (
             <React.Fragment key={item.label}>
-              {index > 0 && <ChevronRight className="h-3 w-3 text-slate-400" />}
+              {index > 0 && <ChevronRight className="h-3 w-3 text-muted" />}
               {isLast || !item.href ? (
-                <span className="text-slate-900 font-medium">{item.label}</span>
+                <span className="text-ink font-medium">{item.label}</span>
               ) : (
                 <Link
                   to={item.href}
-                  className="text-slate-500 hover:text-primary-600 transition-colors"
+                  className="text-muted hover:text-primary transition-colors"
                 >
                   {item.label}
                 </Link>
@@ -60,7 +60,7 @@ export function Breadcrumb() {
           );
         })}
       </div>
-      <div className="hidden md:block text-xs text-slate-400">
+      <div className="hidden md:block text-xs text-muted">
         {new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
       </div>
     </nav>

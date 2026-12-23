@@ -95,6 +95,29 @@ describe("SubtasksService", () => {
     ).rejects.toThrow(ConflictException);
   });
 
+  it("counts an ungraded subtask as its share of the task grade", async () => {
+    prisma.task.findUnique.mockResolvedValue({
+      id: "task-1",
+      assigneeId: "emp-1",
+      createdById: "admin-1",
+      difficultyGrade: DifficultyGrade.A,
+    });
+    prisma.subtask.count = jest.fn().mockResolvedValue(1);
+    workloadService.assessAssignment.mockResolvedValue({
+      projectedLevel: WorkloadLevel.OVERLOADED,
+    });
+
+    await expect(
+      service.create("task-1", { title: "Ungraded", assigneeId: "emp-1" }, admin),
+    ).rejects.toThrow(ConflictException);
+
+    expect(workloadService.assessAssignment).toHaveBeenCalledWith(
+      "emp-1",
+      admin,
+      expect.objectContaining({ difficultyGrade: DifficultyGrade.A, weightShare: 2 }),
+    );
+  });
+
   it("forbids employees from editing subtask title or difficultyGrade", async () => {
     prisma.subtask.findUnique.mockResolvedValue({
       id: "sub-1",

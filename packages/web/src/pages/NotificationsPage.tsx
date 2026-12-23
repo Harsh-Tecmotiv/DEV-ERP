@@ -24,7 +24,6 @@ const PAGE_SIZE = 20;
 const CATEGORIES = [
   { value: "", label: "All categories" },
   { value: "TASK", label: "Tasks" },
-  { value: "REPORT", label: "Reports" },
   { value: "BLOCKER", label: "Blockers" },
   { value: "ANNOUNCEMENT", label: "Announcements" },
   { value: "ACCOUNT", label: "Account" },
@@ -83,8 +82,8 @@ export default function NotificationsPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Notifications</h1>
-          <p className="text-slate-500">
+          <h1 className="text-2xl font-bold text-ink">Notifications</h1>
+          <p className="text-muted">
             Everything sent to you, including while you were offline.
           </p>
         </div>
@@ -111,7 +110,7 @@ export default function NotificationsPage() {
               setCategory(e.target.value);
               setPage(1);
             }}
-            className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+            className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
           >
             {CATEGORIES.map((c) => (
               <option key={c.value} value={c.value}>
@@ -122,47 +121,47 @@ export default function NotificationsPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="py-10 text-center text-sm text-slate-400">
+            <div className="py-10 text-center text-sm text-muted">
               Loading notifications…
             </div>
           ) : error ? (
             <div className="py-10 text-center">
-              <AlertCircle className="h-8 w-8 text-red-500 mx-auto mb-2" />
-              <p className="text-sm text-slate-500">{error}</p>
+              <AlertCircle className="h-8 w-8 text-danger mx-auto mb-2" />
+              <p className="text-sm text-muted">{error}</p>
             </div>
           ) : items.length === 0 ? (
             <div className="py-12 text-center">
-              <Bell className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-              <p className="text-sm text-slate-400">No notifications yet</p>
+              <Bell className="h-10 w-10 text-muted mx-auto mb-3" />
+              <p className="text-sm text-muted">No notifications yet</p>
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {items.map((item) => (
                 <li key={item.id}>
                   <button
                     onClick={() => void openItem(item)}
-                    className={`w-full text-left px-2 py-4 flex items-start gap-3 hover:bg-slate-50 ${
-                      item.read ? "" : "bg-blue-50/50"
+                    className={`w-full text-left px-2 py-4 flex items-start gap-3 hover:bg-subtle ${
+                      item.read ? "" : "bg-info-soft"
                     }`}
                   >
                     <span
                       className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
-                        item.read ? "bg-slate-200" : "bg-blue-500"
+                        item.read ? "bg-sunken" : "bg-info"
                       }`}
                     />
                     <span className="flex-1">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-medium text-slate-900">
+                        <span className="text-sm font-medium text-ink">
                           {item.title}
                         </span>
                         <Badge variant="outline" className="text-[10px]">
                           {item.category}
                         </Badge>
                       </span>
-                      <span className="block text-sm text-slate-500 mt-0.5">
+                      <span className="block text-sm text-muted mt-0.5">
                         {item.content}
                       </span>
-                      <span className="block text-[11px] text-slate-400 mt-1">
+                      <span className="block text-[11px] text-muted mt-1">
                         {new Date(item.createdAt).toLocaleString()}
                       </span>
                     </span>
@@ -173,7 +172,7 @@ export default function NotificationsPage() {
           )}
 
           <div className="flex items-center justify-between mt-4">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted">
               Page {page} of {totalPages}
             </p>
             <div className="flex gap-2">

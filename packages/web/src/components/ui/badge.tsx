@@ -12,16 +12,16 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary-600 text-white",
-        secondary: "bg-ink/5 text-ink-500",
+        default: "bg-primary text-on-accent",
+        secondary: "bg-ink/5 text-ink-soft",
         destructive:
           "bg-danger-soft text-danger ring-1 ring-inset ring-danger/20",
-        outline: "border border-line text-ink-500",
+        outline: "border border-line text-ink-soft",
         success:
           "bg-success-soft text-success ring-1 ring-inset ring-success/20",
         warning:
           "bg-warning-soft text-warning ring-1 ring-inset ring-warning/20",
-        info: "bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-200",
+        info: "bg-primary-soft text-primary ring-1 ring-inset ring-primary/30",
       },
     },
     defaultVariants: {

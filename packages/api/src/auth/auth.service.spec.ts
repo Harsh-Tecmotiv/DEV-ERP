@@ -96,7 +96,7 @@ describe("AuthService", () => {
 
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: "user-1" },
-        data: { passwordHash: "new-hash" },
+        data: { passwordHash: "new-hash", mustChangePassword: false },
       });
       expect(prisma.session.deleteMany).toHaveBeenCalledWith({
         where: { userId: "user-1" },
@@ -167,6 +167,50 @@ describe("AuthService", () => {
           "admin-1",
         ),
       ).rejects.toThrow("already exists");
+    });
+  });
+
+  describe("forgotPassword", () => {
+    it("answers the same for unknown and deactivated accounts", async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      await expect(service.forgotPassword("no@erp.test")).resolves.toBeUndefined();
+      prisma.user.findUnique.mockResolvedValue({ ...baseUser, isActive: false });
+      await expect(service.forgotPassword(baseUser.email)).resolves.toBeUndefined();
+      expect(prisma.passwordResetToken.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("email case", () => {
+    it("matches emails regardless of case", async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      await expect(service.login(" Admin@ERP.test ", "x")).rejects.toThrow();
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({
+        where: { email: "admin@erp.test" },
+      });
+    });
+  });
+
+  describe("issueTemporaryPassword", () => {
+    it("forces a change and ends the user's sessions", async () => {
+      jest.spyOn(argon2, "hash").mockResolvedValue("temp-hash");
+      prisma.user.findUnique.mockResolvedValue(baseUser);
+      prisma.user.update.mockResolvedValue({});
+      prisma.session.deleteMany.mockResolvedValue({ count: 1 });
+      prisma.passwordResetToken.updateMany.mockResolvedValue({ count: 0 });
+      prisma.$transaction.mockImplementation((ops: Promise<unknown>[]) => Promise.all(ops));
+
+      const result = await service.issueTemporaryPassword("user-1", "admin-1");
+
+      expect(result.temporaryPassword).toHaveLength(14);
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: "user-1" },
+        data: { passwordHash: "temp-hash", mustChangePassword: true },
+      });
+      expect(prisma.session.deleteMany).toHaveBeenCalledWith({ where: { userId: "user-1" } });
+    });
+
+    it("refuses the Admin's own account", async () => {
+      await expect(service.issueTemporaryPassword("admin-1", "admin-1")).rejects.toThrow("Settings");
     });
   });
 });

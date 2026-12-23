@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ChevronDown, Filter, X } from "lucide-react";
 
 const selectClass =
-  "h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
+  "h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary";
 
 interface CalendarFiltersProps {
   role: string;
@@ -23,13 +23,11 @@ export function CalendarFilters({
 
   useEffect(() => {
     if (role === "EMPLOYEE") return;
-    usersApi
-      .list({ role: "EMPLOYEE", limit: 100 })
+    usersApi.listAll({ role: "EMPLOYEE" })
       .then((res) => setEmployees(res.users))
       .catch(() => setEmployees([]));
     if (role === "ADMIN") {
-      usersApi
-        .list({ role: "SUB_ADMIN", limit: 100 })
+      usersApi.listAll({ role: "SUB_ADMIN" })
         .then((res) => setSubAdmins(res.users))
         .catch(() => setSubAdmins([]));
     }
@@ -43,17 +41,17 @@ export function CalendarFilters({
   const activeCount = Object.values(filters).filter(Boolean).length;
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white">
+    <div className="rounded-lg border border-line bg-surface">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-4 py-2.5 text-sm font-medium text-slate-600"
+        className="flex w-full items-center justify-between px-4 py-2.5 text-sm font-medium text-ink-soft"
       >
         <span className="flex items-center gap-2">
           <Filter className="h-4 w-4" />
           Filters
           {activeCount > 0 ? (
-            <span className="rounded-full bg-primary-100 px-2 text-xs font-semibold text-primary-700">
+            <span className="rounded-full bg-primary-soft px-2 text-xs font-semibold text-primary">
               {activeCount}
             </span>
           ) : null}
@@ -64,9 +62,9 @@ export function CalendarFilters({
       </button>
 
       {open ? (
-        <div className="grid gap-3 border-t border-slate-100 p-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 border-t border-line p-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="space-y-1">
-            <span className="text-xs font-medium text-slate-500">Employee</span>
+            <span className="text-xs font-medium text-muted">Employee</span>
             <select
               className={selectClass}
               value={filters.assigneeId ?? ""}
@@ -83,7 +81,7 @@ export function CalendarFilters({
 
           {role === "ADMIN" ? (
             <label className="space-y-1">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-medium text-muted">
                 Sub-Admin
               </span>
               <select
@@ -102,7 +100,7 @@ export function CalendarFilters({
           ) : null}
 
           <label className="space-y-1">
-            <span className="text-xs font-medium text-slate-500">Status</span>
+            <span className="text-xs font-medium text-muted">Status</span>
             <select
               className={selectClass}
               value={filters.status ?? ""}
@@ -117,7 +115,7 @@ export function CalendarFilters({
           </label>
 
           <label className="space-y-1">
-            <span className="text-xs font-medium text-slate-500">Priority</span>
+            <span className="text-xs font-medium text-muted">Priority</span>
             <select
               className={selectClass}
               value={filters.priority ?? ""}
@@ -132,7 +130,7 @@ export function CalendarFilters({
           </label>
 
           <label className="space-y-1">
-            <span className="text-xs font-medium text-slate-500">From</span>
+            <span className="text-xs font-medium text-muted">From</span>
             <input
               type="date"
               className={selectClass}
@@ -142,7 +140,7 @@ export function CalendarFilters({
           </label>
 
           <label className="space-y-1">
-            <span className="text-xs font-medium text-slate-500">To</span>
+            <span className="text-xs font-medium text-muted">To</span>
             <input
               type="date"
               className={selectClass}

@@ -181,7 +181,7 @@ describe("TaskBlockerService", () => {
       prisma.taskActivity.create.mockResolvedValue({});
       prisma.notification.create.mockResolvedValue({});
 
-      const result = await service.resolveBlocker("task-1", "emp-1");
+      const result = await service.resolveBlocker("task-1", employee);
 
       expect(prisma.taskBlocker.update).toHaveBeenCalledWith({
         where: { id: "blocker-1" },
@@ -199,7 +199,7 @@ describe("TaskBlockerService", () => {
     it("should reject resolving non-blocked task", async () => {
       prisma.taskBlocker.findFirst.mockResolvedValue(null);
 
-      await expect(service.resolveBlocker("task-1", "emp-1")).rejects.toThrow(
+      await expect(service.resolveBlocker("task-1", employee)).rejects.toThrow(
         "no active blocker",
       );
     });
@@ -217,7 +217,7 @@ describe("TaskBlockerService", () => {
       prisma.notification.create.mockResolvedValue({});
 
       // A manager resolves it: the assignee (not the actor) is notified.
-      await service.resolveBlocker("task-1", "sub-1");
+      await service.resolveBlocker("task-1", subAdmin);
 
       expect(prisma.notification.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -227,6 +227,24 @@ describe("TaskBlockerService", () => {
           }),
         }),
       );
+    });
+  });
+
+  describe("blocker rules", () => {
+    it("lets an Admin resolve a blocker on a task they did not create", async () => {
+      prisma.taskBlocker.findFirst.mockResolvedValue({
+        id: "blocker-1",
+        task: { ...task, createdById: "other", status: "BLOCKED" },
+      });
+      prisma.task.update.mockResolvedValue({ ...task, status: "TODO" });
+      await expect(service.resolveBlocker("task-1", admin)).resolves.toBeDefined();
+    });
+
+    it("refuses to block a completed task", async () => {
+      prisma.task.findUnique.mockResolvedValue({ ...task, status: "COMPLETED" });
+      await expect(
+        service.blockTask("task-1", { reason: "r", blockedByPerson: "p" }, admin),
+      ).rejects.toThrow("completed");
     });
   });
 });

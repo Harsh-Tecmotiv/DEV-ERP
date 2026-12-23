@@ -1,3 +1,4 @@
+import { randomInt } from "crypto";
 import {
   Injectable,
   UnauthorizedException,
@@ -30,6 +31,7 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string) {
+    email = email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email } });
 
     if (!user || !user.isActive) {
@@ -78,11 +80,15 @@ export class AuthService {
       throw new UnauthorizedException("Current password is incorrect");
     }
 
+    if (newPassword === currentPassword) {
+      throw new BadRequestException("Choose a password different from the current one");
+    }
+
     const passwordHash = await argon2.hash(newPassword);
 
     await this.prisma.user.update({
       where: { id: userId },
-      data: { passwordHash },
+      data: { passwordHash, mustChangePassword: false },
     });
 
     // Revoke all sessions so user must re-login with new password
@@ -90,20 +96,12 @@ export class AuthService {
   }
 
   async forgotPassword(email: string) {
-    const trimmedEmail = email.trim();
-    const user =
-      (await this.prisma.user.findUnique({ where: { email: trimmedEmail } })) ??
-      (trimmedEmail.toLowerCase() !== trimmedEmail
-        ? await this.prisma.user.findUnique({ where: { email: trimmedEmail.toLowerCase() } })
-        : null);
+    const user = await this.prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+    });
 
-    if (!user) {
-      throw new NotFoundException("User with this email does not exist");
-    }
-
-    if (!user.isActive) {
-      throw new BadRequestException("This account is deactivated. Please contact your administrator.");
-    }
+    // Same silent outcome either way, so this can't be used to discover accounts
+    if (!user || !user.isActive) return;
 
     const recipientEmail = user.email;
 
@@ -148,8 +146,6 @@ export class AuthService {
         .catch((err) => {
           this.logger.warn(`Failed to send password reset email to ${recipientEmail}: ${err?.message ?? err}`);
         });
-    } else if (process.env.NODE_ENV !== "production") {
-      this.logger.log(`Password reset token for ${recipientEmail}: ${token}`);
     }
   }
 
@@ -180,7 +176,7 @@ export class AuthService {
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: user.id },
-        data: { passwordHash },
+        data: { passwordHash, mustChangePassword: false },
       }),
       this.prisma.passwordResetToken.update({
         where: { id: resetToken.id },
@@ -201,6 +197,7 @@ export class AuthService {
       throw new ForbiddenException("Only Admins can invite users");
     }
 
+    data = { ...data, email: data.email.trim().toLowerCase() };
     const existing = await this.prisma.user.findUnique({ where: { email: data.email } });
     if (existing) {
       throw new ConflictException("A user with this email already exists");
@@ -233,6 +230,7 @@ export class AuthService {
           passwordHash,
           role: data.role,
           isActive: true,
+          mustChangePassword: true,
           invitedById,
         },
       });
@@ -261,8 +259,6 @@ export class AuthService {
         .catch((err) => {
           this.logger.warn(`Failed to send invite email to ${data.email}: ${err?.message ?? err}`);
         });
-    } else if (process.env.NODE_ENV !== "production") {
-      this.logger.log(`Temporary password for ${data.email}: ${defaultPassword}`);
     }
 
     return {
@@ -271,6 +267,52 @@ export class AuthService {
       role: user.role,
       temporaryPassword: defaultPassword,
     };
+  }
+
+  /**
+   * Admin replaces a user's password with a new temporary one. Also serves as
+   * "resend invite": the original temporary password is only stored hashed.
+   */
+  async issueTemporaryPassword(userId: string, adminId: string) {
+    if (userId === adminId) {
+      throw new BadRequestException("Change your own password in Settings");
+    }
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+    if (!user.isActive) {
+      throw new BadRequestException("Activate the account first");
+    }
+
+    const temporaryPassword = this.generateTemporaryPassword();
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash: await argon2.hash(temporaryPassword),
+          mustChangePassword: true,
+        },
+      }),
+      this.prisma.session.deleteMany({ where: { userId } }),
+      this.prisma.passwordResetToken.updateMany({
+        where: { userId, used: false },
+        data: { used: true },
+      }),
+    ]);
+
+    const appUrl = process.env.APP_URL ?? "http://localhost:5173";
+    await this.emailService
+      ?.sendNotification(
+        user.email,
+        "ERP Personnel — New temporary password",
+        `An administrator issued you a temporary password.\n\nLogin URL: ${appUrl}/login\nEmail: ${user.email}\nTemporary Password: ${temporaryPassword}\n\nYou will be asked to choose your own.`,
+      )
+      .catch((err) => {
+        this.logger.warn(`Failed to email a temporary password to ${user.email}: ${err?.message ?? err}`);
+      });
+
+    return { email: user.email, temporaryPassword };
   }
 
   private generateToken(): string {
@@ -282,12 +324,12 @@ export class AuthService {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
     let result = "";
     for (let i = 0; i < 14; i++) {
-      result += chars.charAt(Math.floor(Math.random() * chars.length));
+      result += chars.charAt(randomInt(chars.length));
     }
     return result;
   }
 
   private generateEmployeeId(): string {
-    return `EMP-${Math.floor(1000 + Math.random() * 9000)}`;
+    return `EMP-${randomInt(100000, 1000000)}`;
   }
 }

@@ -17,8 +17,9 @@ import {
   DifficultyGrade,
   WorkloadLevel,
   Role,
-  NotificationCategory,
-} from "@erp/shared";
+  NotificationCategory, toCalendarDate } from "@erp/shared";
+
+import { ATTACHMENT_SELECT } from "./task-attachment.service";
 
 interface CurrentUser {
   id: string;
@@ -146,14 +147,7 @@ function stripRestrictedTaskFields<T extends Record<string, any>>(
   return sanitized as T;
 }
 
-/** Task dates are day-level: store them as local midnight, like daily reports. */
-function toLocalMidnight(value?: string | null): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
+/** Task dates are day-level: store them as local midnight. */
 @Injectable()
 export class TasksService {
   constructor(
@@ -256,13 +250,14 @@ export class TasksService {
           },
         },
         blockers: { orderBy: { blockedDate: "desc" }, take: 1 },
+        // select, not include: the file bytes must not travel with the task
         attachments: {
           orderBy: { uploadedAt: "desc" },
-          include: { uploadedBy: { select: { id: true, email: true } } },
+          select: ATTACHMENT_SELECT,
         },
         comments: {
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 500,
           include: { author: { select: { id: true, email: true, role: true } } },
         },
         activities: {
@@ -293,7 +288,8 @@ export class TasksService {
   private async nextTaskIdentifier(): Promise<string> {
     const latest = await this.prisma.task.findFirst?.({
       where: { taskIdentifier: { startsWith: "TASK-" } },
-      orderBy: { taskIdentifier: "desc" },
+      // Newest row, not highest string: "9999" sorts above "10000"
+      orderBy: { createdAt: "desc" },
       select: { taskIdentifier: true },
     });
     const match = /^TASK-(\d+)$/.exec(latest?.taskIdentifier ?? "");
@@ -311,7 +307,10 @@ export class TasksService {
       throw new BadRequestException("A valid projectId is required to create a task");
     }
     if (typeof this.prisma.project?.findUnique === "function") {
-      await assertProjectAccess(this.prisma, projectId, currentUser);
+      const project = await assertProjectAccess(this.prisma, projectId, currentUser);
+      if (project.status === "COMPLETED" || project.status === "ARCHIVED") {
+        throw new BadRequestException("Reopen the project before adding tasks to it");
+      }
     }
     return projectId;
   }
@@ -352,6 +351,7 @@ export class TasksService {
     if (currentUser.role === Role.EMPLOYEE && data.difficultyGrade) {
       throw new ForbiddenException("Employees cannot set task difficulty grades");
     }
+    this.guardBlockedStatus((data as any).status);
     const projectId = await this.validateProjectForTask(data.projectId, currentUser);
     await this.validateAssignee(data.assigneeId, currentUser);
     await this.enforceWorkloadCheck(data.assigneeId, currentUser, {
@@ -374,7 +374,7 @@ export class TasksService {
           workloadOverrideAcknowledged: true,
           workloadOverrideReason: data.workloadOverrideReason?.trim() || null,
         }),
-        dueDate: toLocalMidnight(data.dueDate),
+        dueDate: toCalendarDate(data.dueDate),
         assigneeId: data.assigneeId,
         createdById: currentUser.id,
       },
@@ -408,6 +408,7 @@ export class TasksService {
     if (currentUser.role === Role.EMPLOYEE && data.difficultyGrade) {
       throw new ForbiddenException("Employees cannot set task difficulty grades");
     }
+    this.guardBlockedStatus((data as any).status);
     const projectId = await this.validateProjectForTask(data.projectId, currentUser);
     await this.validateAssignee(data.assigneeId, currentUser);
     await this.enforceWorkloadCheck(data.assigneeId, currentUser, {
@@ -430,8 +431,8 @@ export class TasksService {
           workloadOverrideAcknowledged: true,
           workloadOverrideReason: data.workloadOverrideReason?.trim() || null,
         }),
-        startDate: toLocalMidnight(data.startDate),
-        dueDate: toLocalMidnight(data.dueDate),
+        startDate: toCalendarDate(data.startDate),
+        dueDate: toCalendarDate(data.dueDate),
         estimatedEffort: data.estimatedEffort || null,
         assigneeId: data.assigneeId,
         createdById: currentUser.id,
@@ -497,6 +498,18 @@ export class TasksService {
     );
   }
 
+  private guardBlockedStatus(next?: string | null, previous?: string) {
+    if (next === undefined || next === null || next === previous) return;
+    if (next === TaskStatus.BLOCKED) {
+      throw new BadRequestException(
+        "Blocking a task requires a reason and blockedByPerson via /tasks/:id/block",
+      );
+    }
+    if (previous === TaskStatus.BLOCKED) {
+      throw new BadRequestException("Resolve the blocker before changing the status");
+    }
+  }
+
   async update(id: string, data: UpdateTaskInput, currentUser: CurrentUser) {
     const task = await this.prisma.task.findUnique({ where: { id } });
 
@@ -508,6 +521,9 @@ export class TasksService {
 
     // Employee can only update certain fields (status) on their own tasks
     if (currentUser.role === Role.EMPLOYEE) {
+      if (task.assigneeId !== currentUser.id) {
+        throw new ForbiddenException("You can only update your own tasks");
+      }
       const allowedFields = ["status"];
       const providedFields = Object.keys(data);
       const disallowed = providedFields.filter((f) => !allowedFields.includes(f));
@@ -516,6 +532,12 @@ export class TasksService {
           `Employees can only update: ${allowedFields.join(", ")}`,
         );
       }
+    }
+
+    this.guardBlockedStatus(data.status, task.status);
+
+    if (data.projectId !== undefined && data.projectId !== task.projectId) {
+      await this.validateProjectForTask(data.projectId, currentUser);
     }
 
     const assigneeChanged =
@@ -545,18 +567,8 @@ export class TasksService {
       );
     }
 
-    const sameDay = (a?: Date | string | null, b?: Date | string | null) => {
-      const day = (value?: Date | string | null) => {
-        if (!value) return null;
-        const date = new Date(value);
-        return new Date(
-          date.getFullYear(),
-          date.getMonth(),
-          date.getDate(),
-        ).getTime();
-      };
-      return day(a) === day(b);
-    };
+    const sameDay = (a?: Date | string | null, b?: Date | string | null) =>
+      toCalendarDate(a)?.getTime() === toCalendarDate(b)?.getTime();
 
     const dueDateChanged =
       data.dueDate !== undefined && !sameDay(data.dueDate, task.dueDate);
@@ -581,10 +593,10 @@ export class TasksService {
           workloadOverrideReason: data.workloadOverrideReason?.trim() || null,
         }),
         ...(data.startDate !== undefined && {
-          startDate: toLocalMidnight(data.startDate),
+          startDate: toCalendarDate(data.startDate),
         }),
         ...(data.dueDate !== undefined && {
-          dueDate: toLocalMidnight(data.dueDate),
+          dueDate: toCalendarDate(data.dueDate),
         }),
         ...(data.status !== undefined && data.status === TaskStatus.COMPLETED
           ? { completedAt: new Date() }
@@ -641,12 +653,6 @@ export class TasksService {
       incompleteSubtasksOverrideReason?: string;
     },
   ) {
-    if (status === TaskStatus.BLOCKED) {
-      throw new BadRequestException(
-        "Blocking a task requires a reason and blockedByPerson via /tasks/:id/block",
-      );
-    }
-
     const task = await this.prisma.task.findUnique({ where: { id } });
 
     if (!task) {
@@ -668,6 +674,8 @@ export class TasksService {
         options?.incompleteSubtasksOverrideReason,
       );
     }
+
+    this.guardBlockedStatus(status, task.status);
 
     const updateData: any = { status };
 
@@ -718,25 +726,25 @@ export class TasksService {
     // Only Admin or the task creator can delete
     if (
       currentUser.role !== Role.ADMIN &&
-      task.createdById !== currentUser.id
+      (task.createdById !== currentUser.id ||
+        (currentUser.role === Role.EMPLOYEE && task.assigneeId !== currentUser.id))
     ) {
       throw new ForbiddenException("You cannot delete this task");
     }
 
-    if (typeof this.prisma.subtask?.count === "function") {
-      const subtasksCount = await this.prisma.subtask.count({ where: { taskId: id } });
-      if (subtasksCount > 0) {
-        throw new BadRequestException(
-          "Cannot delete a task that has subtasks. Complete or remove subtasks first.",
-        );
-      }
+    const subtasksCount = await this.prisma.subtask.count({ where: { taskId: id } });
+    if (subtasksCount > 0) {
+      throw new BadRequestException(
+        "Cannot delete a task that has subtasks. Complete or remove subtasks first.",
+      );
     }
 
     // TaskBlocker does not have onDelete: Cascade in schema; clean up blockers first.
-    if (this.prisma.taskBlocker?.deleteMany) {
-      await this.prisma.taskBlocker.deleteMany({ where: { taskId: id } });
-    }
-    return this.prisma.task.delete({ where: { id } });
+    const [, deleted] = await this.prisma.$transaction([
+      this.prisma.taskBlocker.deleteMany({ where: { taskId: id } }),
+      this.prisma.task.delete({ where: { id } }),
+    ]);
+    return deleted;
   }
 
   async getActivities(taskId: string, currentUser: CurrentUser) {
@@ -769,6 +777,7 @@ export class TasksService {
 
     if (currentUser.role === Role.SUB_ADMIN) {
       const isTeamMember =
+        assigneeId === currentUser.id ||
         assignee.employeeProfile?.subAdminId === currentUser.id ||
         assignee.employeeProfile?.reportingManagerId === currentUser.id;
       if (!isTeamMember) {
@@ -858,7 +867,7 @@ export class TasksService {
       category: NotificationCategory.TASK,
       title: "Task deadline updated",
       content: `Task "${task.title}" (${task.taskIdentifier}) is now due ${
-        task.dueDate ? new Date(task.dueDate).toLocaleDateString() : "at a new date"
+        task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : "at a new date"
       }.`,
       link: `/tasks/${task.id}`,
     });

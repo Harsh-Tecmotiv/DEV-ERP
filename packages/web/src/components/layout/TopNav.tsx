@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { CalendarDays, CheckSquare, FileText, LogOut, Menu, Moon, Sun } from "lucide-react";
+import { CalendarDays, CheckSquare, LogOut, Menu, Moon, Sun } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { NotificationsBell } from "@/components/notifications/NotificationsBell";
@@ -16,7 +16,6 @@ export function TopNav({ onMenuClick }: TopNavProps) {
   const quickLinks = [
     { to: "/tasks", label: "Tasks", icon: CheckSquare },
     { to: "/calendar", label: "Calendar", icon: CalendarDays },
-    { to: "/daily-report", label: "Daily Report", icon: FileText },
   ];
 
   return (
@@ -24,7 +23,7 @@ export function TopNav({ onMenuClick }: TopNavProps) {
       <div className="flex items-center gap-3">
         <button
           onClick={onMenuClick}
-          className="rounded-md p-2 text-ink-500 hover:bg-ink/5 hover:text-ink md:hidden"
+          className="rounded-md p-2 text-ink-soft hover:bg-ink/5 hover:text-ink md:hidden"
           aria-label="Open menu"
         >
           <Menu className="h-5 w-5" />
@@ -32,7 +31,7 @@ export function TopNav({ onMenuClick }: TopNavProps) {
         <span className="font-display text-sm font-semibold tracking-tight text-ink md:hidden">
           ERP Personnel
         </span>
-        <p className="hidden text-[13px] text-ink-400 md:block">
+        <p className="hidden text-[13px] text-muted md:block">
           Workforce operations
         </p>
       </div>
@@ -48,8 +47,8 @@ export function TopNav({ onMenuClick }: TopNavProps) {
                 to={item.to}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   active
-                    ? "bg-primary-50 text-primary-700"
-                    : "text-ink-500 hover:bg-ink/5 hover:text-ink"
+                    ? "bg-primary-soft text-primary"
+                    : "text-ink-soft hover:bg-ink/5 hover:text-ink"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -61,12 +60,12 @@ export function TopNav({ onMenuClick }: TopNavProps) {
         <button
           type="button"
           onClick={toggleTheme}
-          className="rounded-md p-2 text-ink-500 hover:bg-ink/5 hover:text-ink"
+          className="rounded-md p-2 text-ink-soft hover:bg-ink/5 hover:text-ink"
           aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
           title={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
         >
           {resolvedTheme === "dark" ? (
-            <Sun className="h-4 w-4 text-amber-400" />
+            <Sun className="h-4 w-4 text-warning" />
           ) : (
             <Moon className="h-4 w-4" />
           )}
@@ -74,17 +73,17 @@ export function TopNav({ onMenuClick }: TopNavProps) {
         <NotificationsBell />
         <span className="mx-1 hidden h-5 w-px bg-line md:block" />
         <div className="hidden items-center gap-2.5 md:flex">
-          <div className="grid h-8 w-8 place-items-center rounded-full bg-ink text-[11px] font-semibold text-white">
+          <div className="grid h-8 w-8 place-items-center rounded-full bg-ink text-[11px] font-semibold text-on-accent">
             {user?.email.charAt(0).toUpperCase()}
           </div>
           <div className="leading-tight">
             <p className="text-[13px] font-medium text-ink">{user?.email}</p>
-            <p className="font-mono text-[10px] text-ink-400">{user?.role}</p>
+            <p className="font-mono text-[10px] text-muted">{user?.role}</p>
           </div>
         </div>
         <button
           onClick={logout}
-          className="hidden rounded-md p-2 text-ink-400 hover:bg-ink/5 hover:text-ink md:block"
+          className="hidden rounded-md p-2 text-muted hover:bg-ink/5 hover:text-ink md:block"
           aria-label="Sign out"
         >
           <LogOut className="h-4 w-4" />

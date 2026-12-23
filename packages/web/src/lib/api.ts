@@ -27,19 +27,26 @@ export class ApiError extends Error {
   }
 }
 
+export const SESSION_EXPIRED_EVENT = "erp:session-expired";
+
 async function request<T>(
   input: RequestInfo | URL,
   init?: RequestInit,
 ): Promise<T> {
   const res = await fetch(input, {
     headers: {
-      "Content-Type": "application/json",
+      // FormData needs the browser to write the multipart boundary itself
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(init?.headers || {}),
     },
     ...init,
   });
 
   if (!res.ok) {
+    // /auth/* uses 401 for wrong passwords; anywhere else it means signed out
+    if (res.status === 401 && !String(input).includes("/auth/")) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    }
     let message = `Request failed: ${res.status}`;
     let code = "HTTP_ERROR";
     let details: Record<string, string[]> | undefined;
@@ -77,6 +84,7 @@ export interface CurrentUser {
   email: string;
   role: Role;
   isActive: boolean;
+  mustChangePassword?: boolean;
 }
 
 export const authApi = {
@@ -111,6 +119,12 @@ export const authApi = {
       body: JSON.stringify({ token, newPassword }),
     }),
 
+  temporaryPassword: (userId: string) =>
+    request<{ email: string; temporaryPassword: string }>(
+      `${API_BASE}/auth/users/${userId}/temporary-password`,
+      { method: "POST" },
+    ),
+
   inviteUser: (data: {
     email: string;
     role: "SUB_ADMIN" | "EMPLOYEE";
@@ -126,7 +140,25 @@ export const authApi = {
     ),
 };
 
+/** Reads every page of a list, so long lists and dropdowns are never cut short. */
+export async function allPages<K extends string, T>(
+  key: K,
+  fetchPage: (page: number) => Promise<Record<K, T[]> & { total: number }>,
+) {
+  const first = await fetchPage(1);
+  const items = [...(first[key] || [])];
+  for (let page = 2; items.length < first.total; page++) {
+    const next = (await fetchPage(page))[key] || [];
+    if (next.length === 0) break;
+    items.push(...next);
+  }
+  return { ...first, [key]: items } as typeof first;
+}
+
 export const usersApi = {
+  listAll: (params?: { role?: string; isActive?: boolean; search?: string }): Promise<{ users: CurrentUser[]; total: number }> =>
+    allPages("users", (page) => usersApi.list({ ...params, page, limit: 100 })),
+
   list: (params?: {
     role?: string;
     isActive?: boolean;
@@ -165,6 +197,32 @@ export const usersApi = {
 };
 
 export const tasksApi = {
+  uploadAttachment: (taskId: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<any>(`${API_BASE}/tasks/${taskId}/attachments`, {
+      method: "POST",
+      body: form,
+    });
+  },
+
+  attachmentUrl: (attachmentId: string) =>
+    `${API_BASE}/tasks/attachments/${attachmentId}/download`,
+
+  removeAttachment: (attachmentId: string) =>
+    request<{ id: string }>(`${API_BASE}/tasks/attachments/${attachmentId}`, {
+      method: "DELETE",
+    }),
+
+  listAll: (params?: {
+    status?: string;
+    priority?: string;
+    assigneeId?: string;
+    createdById?: string;
+    assigneeIds?: string[];
+  }): Promise<{ tasks: any[]; total: number }> =>
+    allPages("tasks", (page) => tasksApi.list({ ...params, page, limit: 100 })),
+
   list: (params?: {
     status?: string;
     priority?: string;
@@ -254,172 +312,6 @@ export const tasksApi = {
     }),
 };
 
-export interface DailyReportLink {
-  type?: string;
-  name?: string;
-  fileName?: string;
-  url?: string;
-  filePath?: string;
-}
-
-export interface DailyReportReview {
-  id: string;
-  action: "SUBMITTED" | "REVIEWED" | "CLARIFICATION_REQUESTED";
-  comment?: string | null;
-  createdAt: string;
-  reviewer?: { id: string; email: string; role?: string };
-}
-
-export interface DailyReport {
-  id: string;
-  reportDate: string;
-  status: "DRAFT" | "SUBMITTED" | "REVIEWED";
-  submittedAt?: string | null;
-  tasksWorkedOn?: string | null;
-  completedWork?: string | null;
-  workInProgress?: string | null;
-  pendingWork?: string | null;
-  blockers?: string | null;
-  plannedWork?: string | null;
-  attachments?: DailyReportLink[] | null;
-  reviewComment?: string | null;
-  reviewedAt?: string | null;
-  reviewedBy?: { id: string; email: string } | null;
-  createdAt: string;
-  updatedAt: string;
-  user?: { id: string; email: string; role?: string };
-  projectId?: string | null;
-  taskId?: string | null;
-  subtaskId?: string | null;
-  project?: { id: string; projectIdentifier: string; name: string } | null;
-  task?: { id: string; taskIdentifier: string; title: string } | null;
-  subtask?: { id: string; subtaskIdentifier: string; title: string } | null;
-  reviews?: DailyReportReview[];
-}
-
-export interface DailyReportFilters {
-  status?: string;
-  userId?: string;
-  userIds?: string[];
-  subAdminId?: string;
-  reportDate?: string;
-  startDate?: string;
-  endDate?: string;
-  search?: string;
-  page?: number;
-  limit?: number;
-}
-
-export interface DailyReportDashboard {
-  submittedToday: number;
-  pendingReports: number;
-  totalEmployees: number;
-  employeesWithoutReport: number;
-  reportsByStatus: Record<string, number>;
-  recentSubmissions: {
-    id: string;
-    employee: string;
-    status: string;
-    submittedAt: string | null;
-  }[];
-  employeeStatuses: {
-    userId: string;
-    email: string;
-    status: "DRAFT" | "SUBMITTED" | "REVIEWED" | "MISSING";
-    reportId: string | null;
-    submittedAt: string | null;
-  }[];
-  todaySummary: { completed: number; inProgress: number; blockers: number };
-  blockedReports: { id: string; employee: string; blockers: string }[];
-}
-
-function reportQuery(params?: DailyReportFilters) {
-  const qs = new URLSearchParams();
-  if (params?.status) qs.set("status", params.status);
-  if (params?.userId) qs.set("userId", params.userId);
-  if (params?.subAdminId) qs.set("subAdminId", params.subAdminId);
-  if (params?.reportDate) qs.set("reportDate", params.reportDate);
-  if (params?.startDate) qs.set("startDate", params.startDate);
-  if (params?.endDate) qs.set("endDate", params.endDate);
-  if (params?.search) qs.set("search", params.search);
-  if (params?.userIds) {
-    params.userIds.forEach((id) => qs.append("userIds", id));
-  }
-  if (params?.page) qs.set("page", String(params.page));
-  if (params?.limit) qs.set("limit", String(params.limit));
-  return qs.toString();
-}
-
-export const dailyReportsApi = {
-  list: (params?: DailyReportFilters) =>
-    request<{ reports: DailyReport[]; total: number; page: number; limit: number }>(
-      `${API_BASE}/daily-reports?${reportQuery(params)}`,
-    ),
-
-  get: (id: string) => request<DailyReport>(`${API_BASE}/daily-reports/${id}`),
-
-  create: (data: {
-    reportDate?: string;
-    projectId?: string | null;
-    taskId?: string | null;
-    subtaskId?: string | null;
-    tasksWorkedOn?: string;
-    completedWork?: string;
-    workInProgress?: string;
-    pendingWork?: string;
-    blockers?: string;
-    plannedWork?: string;
-    attachments?: DailyReportLink[];
-  }) =>
-    request<DailyReport>(`${API_BASE}/daily-reports`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  update: (
-    id: string,
-    data: {
-      reportDate?: string;
-      projectId?: string | null;
-      taskId?: string | null;
-      subtaskId?: string | null;
-      tasksWorkedOn?: string;
-      completedWork?: string;
-      workInProgress?: string;
-      pendingWork?: string;
-      blockers?: string;
-      plannedWork?: string;
-      attachments?: DailyReportLink[];
-    },
-  ) =>
-    request<DailyReport>(`${API_BASE}/daily-reports/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    }),
-
-  submit: (id: string) =>
-    request<DailyReport>(`${API_BASE}/daily-reports/${id}/submit`, {
-      method: "POST",
-    }),
-
-  review: (
-    id: string,
-    data: { action: "REVIEWED" | "CLARIFICATION_REQUESTED"; comment?: string },
-  ) =>
-    request<DailyReport>(`${API_BASE}/daily-reports/${id}/review`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  dashboard: () =>
-    request<DailyReportDashboard>(`${API_BASE}/daily-reports/dashboard`),
-
-  export: (params?: DailyReportFilters) =>
-    request<{ data: string; filename: string }>(
-      `${API_BASE}/daily-reports/export?${reportQuery(params)}`,
-    ),
-};
-
 export interface NotificationItem {
   id: string;
   userId: string;
@@ -492,11 +384,8 @@ export const dashboardApi = {
       inProgressTasks: number;
       completedTasks: number;
       blockedTasks: number;
-      dailyReportsSubmitted: number;
-      dailyReportsPending: number;
       employeeProgress: any[];
       upcomingDeadlines: any[];
-      criticalNotifications: any[];
     }>(`${API_BASE}/dashboard/admin`),
 
   subAdmin: () =>
@@ -506,8 +395,6 @@ export const dashboardApi = {
       pendingTasks: number;
       completedTasks: number;
       blockedTasks: number;
-      dailyReportsSubmitted: number;
-      dailyReportsPending: number;
       employeeProgress: any[];
       upcomingDeadlines: any[];
     }>(`${API_BASE}/dashboard/sub-admin`),
@@ -519,9 +406,7 @@ export const dashboardApi = {
       pendingTasks: number;
       completedTasks: number;
       blockedTasks: number;
-      dailyReportSubmissionStatus: any;
       upcomingDeadlines: any[];
-      recentNotifications: any[];
     }>(`${API_BASE}/dashboard/employee`),
 };
 
@@ -532,7 +417,7 @@ export const dashboardApi = {
 export type CalendarView = "month" | "week" | "day";
 
 export interface CalendarEntry {
-  kind: "TASK" | "PLANNED_WORK" | "REPORT_REMINDER" | "EVENT";
+  kind: "TASK" | "EVENT";
   id: string;
   title: string;
   date: string;
@@ -543,7 +428,6 @@ export interface CalendarEntry {
   priority?: string | null;
   assignee?: { id: string; email: string } | null;
   taskIdentifier?: string | null;
-  reportId?: string | null;
   href: string;
   overdue?: boolean;
   eventId?: string | null;
@@ -723,9 +607,6 @@ export interface ReportEmployeeRow {
   blocked: number;
   overdue: number;
   effortHours: number;
-  reportsSubmitted: number;
-  reportsDraft: number;
-  complianceRate: number;
 }
 
 export interface ReportOverview {
@@ -750,7 +631,6 @@ export interface ReportOverview {
     tasks: number;
     completed: number;
     blocked: number;
-    reportsSubmitted: number;
   }[];
   blockedTasks: {
     id: string;
@@ -769,14 +649,6 @@ export interface ReportOverview {
     priority: string;
   }[];
   completionTrend: { date: string; completed: number; created: number }[];
-  reportTrend: { date: string; submitted: number; draft: number }[];
-  reportingHistory: {
-    id: string;
-    date: string;
-    employee: string | null;
-    status: string;
-    submittedAt: string | null;
-  }[];
   upcomingDeadlines: {
     id: string;
     title: string;
@@ -795,7 +667,6 @@ export interface ReportAnalytics {
     blocked: number;
   }[];
   priorityDistribution: { name: string; value: number }[];
-  reportSubmissionTrends: { date: string; submitted: number; draft: number }[];
   contextNote: string;
 }
 
@@ -1023,6 +894,13 @@ export interface ProjectItem {
 }
 
 export const projectsApi = {
+  listAll: (params?: {
+    status?: string;
+    priority?: string;
+    search?: string;
+  }): Promise<{ projects: ProjectItem[]; total: number }> =>
+    allPages("projects", (page) => projectsApi.list({ ...params, page, limit: 100 })),
+
   list: (params?: { status?: string; priority?: string; search?: string; page?: number; limit?: number }) => {
     const qs = new URLSearchParams();
     if (params?.status) qs.set("status", params.status);

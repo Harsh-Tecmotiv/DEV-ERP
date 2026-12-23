@@ -13,7 +13,7 @@ const schema = z.object({
 });
 
 const fieldClass =
-  "h-11 w-full rounded-lg border border-line bg-white pl-10 pr-3.5 text-sm text-ink placeholder:text-ink-300 transition focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-100 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-11 w-full rounded-lg border border-line bg-surface pl-10 pr-3.5 text-sm text-ink placeholder:text-muted transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function LoginPage() {
   const { login, isLoading, error, clearError } = useAuth();
@@ -36,10 +36,9 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-ink p-12 text-white lg:flex">
-        <div className="rail-grid pointer-events-none absolute inset-0" aria-hidden />
+      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-line bg-subtle p-12 text-ink lg:flex">
         <div className="relative flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary-600 font-display text-sm font-bold text-white">
+          <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary font-display text-sm font-bold text-on-accent">
             E
           </span>
           <span className="font-display text-lg font-semibold tracking-tight">
@@ -48,16 +47,16 @@ export default function LoginPage() {
         </div>
 
         <div className="relative max-w-md space-y-6">
-          <h1 className="text-balance font-display text-[2.6rem] font-semibold leading-[1.05] tracking-tight text-white">
+          <h1 className="text-balance font-display text-[2.6rem] font-semibold leading-[1.05] tracking-tight text-ink">
             The work of the team, in one place.
           </h1>
-          <p className="text-sm leading-relaxed text-white/55">
-            Tasks, daily reports, calendars and analytics for every role in the
+          <p className="text-sm leading-relaxed text-ink-soft">
+            Tasks, projects, calendars and analytics for every role in the
             organization.
           </p>
         </div>
 
-        <div className="relative flex items-center gap-6 font-mono text-[11px] text-white/35">
+        <div className="relative flex items-center gap-6 font-mono text-[11px] text-muted">
           <span>Admin</span>
           <span>Sub-Admin</span>
           <span>Employee</span>
@@ -67,7 +66,7 @@ export default function LoginPage() {
       <main className="flex items-center justify-center bg-paper px-5 py-12 sm:px-10">
         <div className="w-full max-w-sm">
           <div className="mb-10 flex items-center gap-2.5 lg:hidden">
-            <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary-600 font-display text-sm font-bold text-white">
+            <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary font-display text-sm font-bold text-on-accent">
               E
             </span>
             <span className="font-display text-lg font-semibold tracking-tight text-ink">
@@ -78,7 +77,7 @@ export default function LoginPage() {
           <h2 className="font-display text-[1.7rem] font-semibold tracking-tight text-ink">
             Welcome back
           </h2>
-          <p className="mt-1 text-sm text-ink-400">
+          <p className="mt-1 text-sm text-muted">
             Sign in to your ERP Personnel account
           </p>
 
@@ -86,7 +85,7 @@ export default function LoginPage() {
             <div className="space-y-1.5">
               <label className="text-[13px] font-medium text-ink">Email</label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
+                <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                   {...form.register("email")}
                   type="email"
@@ -110,13 +109,13 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="text-xs font-medium text-primary-600 hover:text-primary-700"
+                  className="text-xs font-medium text-primary hover:text-primary"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
+                <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                   {...form.register("password")}
                   type={showPassword ? "text" : "password"}
@@ -156,11 +155,11 @@ export default function LoginPage() {
           <div className="mt-6 flex flex-col gap-3 border-t border-line pt-5">
             <button
               onClick={() => navigate("/forgot-password")}
-              className="w-fit text-sm font-medium text-ink-500 underline-offset-4 hover:text-ink hover:underline"
+              className="w-fit text-sm font-medium text-ink-soft underline-offset-4 hover:text-ink hover:underline"
             >
               Forgot your password?
             </button>
-            <p className="text-xs text-ink-400">
+            <p className="text-xs text-muted">
               Need an account? Contact your administrator to receive an
               invitation.
             </p>

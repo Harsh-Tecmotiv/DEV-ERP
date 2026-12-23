@@ -267,7 +267,7 @@ describe("TasksService", () => {
       expect(prisma.task.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            startDate: new Date(2026, 11, 1),
+            startDate: new Date("2026-12-01T00:00:00.000Z"),
           }),
         }),
       );
@@ -353,18 +353,18 @@ describe("TasksService", () => {
       ).resolves.toBeTruthy();
     });
 
-    it("stores scheduled dates at local midnight", async () => {
+    it("stores a scheduled date as that calendar day at UTC midnight", async () => {
       const existing = { ...task, assigneeId: "emp-1", dueDate: null };
       prisma.task.findUnique.mockResolvedValue(existing);
       prisma.task.update.mockResolvedValue({
         ...existing,
-        dueDate: new Date(2026, 11, 10),
+        dueDate: new Date("2026-12-10T00:00:00.000Z"),
       });
 
       await service.update("task-1", { dueDate: "2026-12-10T15:30:00" }, admin);
 
       expect(prisma.task.update.mock.calls[0][0].data.dueDate).toEqual(
-        new Date(2026, 11, 10),
+        new Date("2026-12-10T00:00:00.000Z"),
       );
     });
 
@@ -373,7 +373,7 @@ describe("TasksService", () => {
         ...task,
         taskIdentifier: "TASK-0001",
         assigneeId: "emp-1",
-        dueDate: new Date(2026, 11, 10),
+        dueDate: new Date("2026-12-10T00:00:00.000Z"),
       };
       prisma.task.findUnique.mockResolvedValue(existing);
       prisma.task.update.mockResolvedValue({ ...existing });
@@ -384,5 +384,59 @@ describe("TasksService", () => {
         expect.objectContaining({ type: "TASK_DEADLINE_CHANGED" }),
       );
     });
+  });
+
+  describe("employee ownership", () => {
+    const reassigned = { ...task, assigneeId: "emp-2", createdById: "emp-1" };
+
+    it("cannot change a task assigned to someone else", async () => {
+      prisma.task.findUnique.mockResolvedValue(reassigned);
+      await expect(
+        service.update("task-1", { status: "COMPLETED" as any }, employee),
+      ).rejects.toThrow("your own tasks");
+      expect(prisma.task.update).not.toHaveBeenCalled();
+    });
+
+    it("cannot delete a task they created but no longer hold", async () => {
+      prisma.task.findUnique.mockResolvedValue(reassigned);
+      await expect(service.remove("task-1", employee)).rejects.toThrow("cannot delete");
+      expect(prisma.task.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("blocked status", () => {
+    it("can only be entered and left through the blocker actions", async () => {
+      prisma.task.findUnique.mockResolvedValue({ ...task, status: "TODO" });
+      await expect(
+        service.update("task-1", { status: "BLOCKED" as any }, admin),
+      ).rejects.toThrow("/block");
+      prisma.task.findUnique.mockResolvedValue({ ...task, status: "BLOCKED" });
+      await expect(
+        service.update("task-1", { status: "TODO" as any }, admin),
+      ).rejects.toThrow("Resolve the blocker");
+    });
+  });
+
+  it("refuses to move a task into an inaccessible project", async () => {
+    prisma.task.findUnique.mockResolvedValue({ ...task, assigneeId: "sub-1", projectId: "p1" });
+    (prisma as any).project = {
+      findUnique: jest.fn().mockResolvedValue({
+        id: "p2", ownerId: "other", createdById: "other", members: [], status: "ACTIVE",
+      }),
+    };
+    prisma.employeeProfile.findMany.mockResolvedValue([]);
+    await expect(
+      service.update("task-1", { projectId: "p2" }, subAdmin),
+    ).rejects.toThrow("do not have access");
+    delete (prisma as any).project;
+  });
+
+  it("lets a Sub-Admin open a task where their team holds a subtask", async () => {
+    prisma.task.findUnique.mockResolvedValue({ ...task, assigneeId: "x", createdById: "y" });
+    prisma.employeeProfile.findUnique.mockResolvedValue(null);
+    prisma.employeeProfile.findMany.mockResolvedValue([{ userId: "emp-1" }]);
+    (prisma as any).subtask = { findFirst: jest.fn().mockResolvedValue({ id: "s1" }) };
+    await expect(service.findOne("task-1", subAdmin)).resolves.toBeDefined();
+    delete (prisma as any).subtask;
   });
 });

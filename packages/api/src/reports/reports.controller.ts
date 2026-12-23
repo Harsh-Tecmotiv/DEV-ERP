@@ -1,23 +1,21 @@
 import { Controller, Get, Query, Res } from "@nestjs/common";
 import { Response } from "express";
 import { z } from "zod";
-import { ReportExportType, Role } from "@erp/shared";
+import { ReportExportType, Role, addDays, dateKey } from "@erp/shared";
 import { Auth } from "../common/decorators/auth.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { ReportFilters, ReportScope, ReportsService } from "./reports.service";
 import { ExportService } from "./export.service";
+import { orgClock } from "../common/org-time";
+import { PrismaService } from "../prisma/prisma.service";
 
 const EXPORT_TYPES = [
+  ReportExportType.WORK_REPORT,
   ReportExportType.EMPLOYEES,
-  ReportExportType.TASKS,
-  ReportExportType.DAILY_REPORTS,
-  ReportExportType.BLOCKED_TASKS,
-  ReportExportType.TEAM_PROGRESS,
-  ReportExportType.DATE_SUMMARIES,
 ] as const;
 
 const exportQuerySchema = z.object({
-  type: z.enum(EXPORT_TYPES),
+  type: z.enum(EXPORT_TYPES).default(ReportExportType.WORK_REPORT),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
   assigneeId: z.string().optional(),
@@ -42,6 +40,7 @@ export class ReportsController {
   constructor(
     private readonly reportsService: ReportsService,
     private readonly exportService: ExportService,
+    private readonly prisma: PrismaService,
   ) {}
 
   private scopeFor(user: any, query: any): ReportScope {
@@ -71,7 +70,7 @@ export class ReportsController {
   }
 
   @Get("export")
-  @Auth(Role.ADMIN, Role.SUB_ADMIN, Role.EMPLOYEE)
+  @Auth(Role.ADMIN, Role.SUB_ADMIN)
   async export(
     @CurrentUser() user: any,
     @Query() query: any,
@@ -79,7 +78,7 @@ export class ReportsController {
   ) {
     const parsed = exportQuerySchema.parse(query);
     // Permission errors must be JSON responses, before any file headers.
-    this.exportService.assertCanExport(parsed.type, user);
+    this.exportService.assertCanExport(user);
 
     const filters: ReportFilters = {
       startDate: parsed.startDate,
@@ -90,7 +89,16 @@ export class ReportsController {
       priority: parsed.priority,
     };
 
-    const filename = `erp-${parsed.type}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    // Reject another team's ids here too, before the file starts.
+    await this.reportsService.resolveScope(user, filters);
+
+    const { today } = await orgClock(this.prisma);
+    const { start, end } = this.reportsService.resolveRange(filters, today);
+    const filename =
+      parsed.type === ReportExportType.WORK_REPORT
+        ? `work-report-${dateKey(start)}-to-${dateKey(addDays(end, -1))}.xlsx`
+        : `employees-${dateKey(today)}.xlsx`;
+
     res.setHeader(
       "Content-Type",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

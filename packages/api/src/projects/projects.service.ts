@@ -9,8 +9,7 @@ import {
   ProjectStatus,
   Role,
   TaskPriority,
-  TaskStatus,
-} from "@erp/shared";
+  TaskStatus, toCalendarDate } from "@erp/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationService } from "../notifications/notification.service";
 import {
@@ -55,13 +54,6 @@ interface UpdateProjectInput {
   ownerId?: string;
 }
 
-function toLocalMidnight(value?: string | null): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
 @Injectable()
 export class ProjectsService {
   private fallbackCounter = 0;
@@ -74,7 +66,8 @@ export class ProjectsService {
   private async nextProjectIdentifier(): Promise<string> {
     const latest = await this.prisma.project.findFirst({
       where: { projectIdentifier: { startsWith: "PRJ-" } },
-      orderBy: { projectIdentifier: "desc" },
+      // Newest row, not highest string: "9999" sorts above "10000"
+      orderBy: { createdAt: "desc" },
       select: { projectIdentifier: true },
     });
     const match = /^PRJ-(\d+)$/.exec(latest?.projectIdentifier ?? "");
@@ -199,9 +192,17 @@ export class ProjectsService {
   }
 
   async findOne(id: string, currentUser: CurrentUser) {
-    await assertProjectAccess(this.prisma, id, currentUser);
+    const access = await assertProjectAccess(this.prisma, id, currentUser);
 
     const isEmployee = currentUser.role === Role.EMPLOYEE;
+
+    // In a shared project a Sub-Admin sees only their team's tasks, unless they run it
+    const teamIds =
+      currentUser.role === Role.SUB_ADMIN &&
+      access.ownerId !== currentUser.id &&
+      access.createdById !== currentUser.id
+        ? [...(await getSubAdminTeamIds(this.prisma, currentUser.id))]
+        : null;
 
     const project = await this.prisma.project.findUnique({
       where: { id },
@@ -222,7 +223,14 @@ export class ProjectsService {
                   { subtasks: { some: { assigneeId: currentUser.id } } },
                 ],
               }
-            : undefined,
+            : teamIds
+              ? {
+                  OR: [
+                    { assigneeId: { in: teamIds } },
+                    { subtasks: { some: { assigneeId: { in: teamIds } } } },
+                  ],
+                }
+              : undefined,
           select: {
             id: true,
             taskIdentifier: true,
@@ -292,8 +300,8 @@ export class ProjectsService {
         description: data.description?.trim() || null,
         status: data.status ?? ProjectStatus.ACTIVE,
         priority: data.priority ?? TaskPriority.MEDIUM,
-        startDate: toLocalMidnight(data.startDate),
-        dueDate: toLocalMidnight(data.dueDate),
+        startDate: toCalendarDate(data.startDate),
+        dueDate: toCalendarDate(data.dueDate),
         ownerId,
         createdById: currentUser.id,
         members: {
@@ -348,8 +356,8 @@ export class ProjectsService {
           data.description !== undefined ? data.description?.trim() || null : undefined,
         status: data.status,
         priority: data.priority,
-        startDate: data.startDate !== undefined ? toLocalMidnight(data.startDate) : undefined,
-        dueDate: data.dueDate !== undefined ? toLocalMidnight(data.dueDate) : undefined,
+        startDate: data.startDate !== undefined ? toCalendarDate(data.startDate) : undefined,
+        dueDate: data.dueDate !== undefined ? toCalendarDate(data.dueDate) : undefined,
         ownerId: data.ownerId,
         completedAt:
           nextStatus === ProjectStatus.COMPLETED && !existing.completedAt

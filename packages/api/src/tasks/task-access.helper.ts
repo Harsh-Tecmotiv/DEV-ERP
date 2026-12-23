@@ -1,6 +1,7 @@
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { Role } from "@erp/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { getSubAdminTeamIds } from "../projects/project-access.helper";
 
 export interface TaskAccessUser {
   id: string;
@@ -56,9 +57,14 @@ export async function assertTaskAccess(
     }
   }
 
-  if (currentUser.role === Role.EMPLOYEE && typeof prisma.subtask?.findFirst === "function") {
+  // A subtask held by the user, or by a Sub-Admin's team, opens the parent task
+  if (typeof prisma.subtask?.findFirst === "function") {
+    const holders =
+      currentUser.role === Role.SUB_ADMIN
+        ? { in: [...(await getSubAdminTeamIds(prisma, currentUser.id))] }
+        : currentUser.id;
     const assignedSubtask = await prisma.subtask.findFirst({
-      where: { taskId: task.id, assigneeId: currentUser.id },
+      where: { taskId: task.id, assigneeId: holders },
       select: { id: true },
     });
     if (assignedSubtask) {

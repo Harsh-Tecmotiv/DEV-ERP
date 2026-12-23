@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/calendar";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -13,18 +14,18 @@ import { useAuth } from "@/contexts/AuthContext";
 import { ProjectItem, projectsApi, usersApi } from "@/lib/api";
 
 const STATUS_BADGE: Record<string, string> = {
-  PLANNING: "bg-slate-100 text-slate-700",
-  ACTIVE: "bg-blue-50 text-blue-700",
-  ON_HOLD: "bg-amber-50 text-amber-700",
-  COMPLETED: "bg-emerald-50 text-emerald-700",
-  ARCHIVED: "bg-zinc-100 text-zinc-500",
+  PLANNING: "bg-subtle text-ink-soft",
+  ACTIVE: "bg-info-soft text-info",
+  ON_HOLD: "bg-warning-soft text-warning",
+  COMPLETED: "bg-success-soft text-success",
+  ARCHIVED: "bg-subtle text-muted",
 };
 
 const PRIORITY_BADGE: Record<string, string> = {
-  LOW: "bg-slate-100 text-slate-600",
-  MEDIUM: "bg-sky-50 text-sky-700",
-  HIGH: "bg-orange-50 text-orange-700",
-  CRITICAL: "bg-red-50 text-red-700",
+  LOW: "bg-subtle text-ink-soft",
+  MEDIUM: "bg-info-soft text-info",
+  HIGH: "bg-warning-soft text-warning",
+  CRITICAL: "bg-danger-soft text-danger",
 };
 
 export default function ProjectsPage() {
@@ -54,10 +55,9 @@ export default function ProjectsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await projectsApi.list({
+      const res = await projectsApi.listAll({
         status: statusFilter || undefined,
         search: search.trim() || undefined,
-        limit: 50,
       });
       setProjects(res.projects);
     } catch (err: any) {
@@ -73,8 +73,7 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     if (!canManage || !modalOpen) return;
-    usersApi
-      .list({ limit: 100, isActive: true })
+    usersApi.listAll({ isActive: true })
       .then((res) => setTeamUsers(res.users))
       .catch(() => setTeamUsers([]));
   }, [canManage, modalOpen]);
@@ -99,8 +98,8 @@ export default function ProjectsPage() {
         description: description.trim() || undefined,
         status,
         priority,
-        startDate: startDate ? new Date(`${startDate}T00:00:00`).toISOString() : null,
-        dueDate: dueDate ? new Date(`${dueDate}T00:00:00`).toISOString() : null,
+        startDate: startDate || null,
+        dueDate: dueDate || null,
         memberIds: selectedMembers,
       });
       setModalOpen(false);
@@ -124,7 +123,7 @@ export default function ProjectsPage() {
           <h1 className="font-display text-xl font-bold text-ink sm:text-2xl">
             Projects
           </h1>
-          <p className="text-xs text-ink-500 sm:text-sm">
+          <p className="text-xs text-ink-soft sm:text-sm">
             Organize tasks, subtasks, and team progress by project.
           </p>
         </div>
@@ -132,7 +131,7 @@ export default function ProjectsPage() {
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-primary-700"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-accent shadow-xs hover:bg-primary-hover"
           >
             <Plus className="h-4 w-4" />
             New Project
@@ -142,13 +141,13 @@ export default function ProjectsPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search projects..."
-            className="w-full rounded-xl border border-line bg-white py-2.5 pl-9 pr-3 text-sm focus:border-primary-500 focus:outline-none"
+            className="w-full rounded-xl border border-line bg-surface py-2.5 pl-9 pr-3 text-sm focus:border-primary focus:outline-none"
           />
         </div>
         <div className="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0">
@@ -166,8 +165,8 @@ export default function ProjectsPage() {
               onClick={() => setStatusFilter(opt.value)}
               className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                 statusFilter === opt.value
-                  ? "bg-ink text-white"
-                  : "border border-line bg-white text-ink-600 hover:bg-slate-50"
+                  ? "bg-ink text-on-accent"
+                  : "border border-line bg-surface text-ink-soft hover:bg-subtle"
               }`}
             >
               {opt.label}
@@ -177,27 +176,27 @@ export default function ProjectsPage() {
       </div>
 
       {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-44 animate-pulse rounded-2xl bg-white p-4" />
+            <div key={n} className="h-44 animate-pulse rounded-2xl bg-surface p-4" />
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-2xl border border-danger/30 bg-danger-soft p-4 text-sm text-danger">
           {error}
         </div>
       ) : projects.length === 0 ? (
-        <div className="rounded-2xl border border-line bg-white p-8 text-center">
-          <FolderKanban className="mx-auto mb-2 h-8 w-8 text-ink-300" />
+        <div className="rounded-2xl border border-line bg-surface p-8 text-center">
+          <FolderKanban className="mx-auto mb-2 h-8 w-8 text-muted" />
           <p className="text-sm font-medium text-ink">No projects found</p>
-          <p className="mt-1 text-xs text-ink-400">
+          <p className="mt-1 text-xs text-muted">
             {canManage
               ? "Create your first project to organize tasks and subtasks."
               : "Projects you are assigned to will appear here."}
           </p>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {projects.map((project) => {
             const progress = project.stats?.progress ?? 0;
             const activeTasks = project.stats?.activeTasks ?? 0;
@@ -207,11 +206,11 @@ export default function ProjectsPage() {
               <Link
                 key={project.id}
                 to={`/projects/${project.id}`}
-                className="group flex flex-col justify-between rounded-2xl border border-line bg-white p-4 shadow-xs transition hover:border-primary-300 hover:shadow-md"
+                className="group flex flex-col justify-between rounded-2xl border border-line bg-surface p-4 shadow-xs transition hover:border-primary/30 hover:shadow-md"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-medium text-ink-400">
+                    <span className="font-mono text-[11px] font-medium text-muted">
                       {project.projectIdentifier}
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -232,11 +231,11 @@ export default function ProjectsPage() {
                     </div>
                   </div>
 
-                  <h2 className="mt-2 line-clamp-1 text-base font-semibold text-ink group-hover:text-primary-600">
+                  <h2 className="mt-2 line-clamp-1 text-base font-semibold text-ink group-hover:text-primary">
                     {project.name}
                   </h2>
                   {project.description ? (
-                    <p className="mt-1 line-clamp-2 text-xs text-ink-500">
+                    <p className="mt-1 line-clamp-2 text-xs text-ink-soft">
                       {project.description}
                     </p>
                   ) : null}
@@ -245,20 +244,20 @@ export default function ProjectsPage() {
                 <div className="mt-4 space-y-2.5">
                   <div>
                     <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="text-ink-500">
+                      <span className="text-ink-soft">
                         Progress ({project.stats?.completedTasks ?? 0}/{totalTasks} tasks)
                       </span>
                       <span className="font-semibold text-ink">{progress}%</span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
                       <div
-                        className="h-full rounded-full bg-primary-600 transition-all"
+                        className="h-full rounded-full bg-primary transition-all"
                         style={{ width: `${progress}%` }}
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-line pt-2.5 text-[11px] text-ink-500">
+                  <div className="flex items-center justify-between border-t border-line pt-2.5 text-[11px] text-ink-soft">
                     <span className="inline-flex items-center gap-1 truncate">
                       <Users className="h-3.5 w-3.5 shrink-0" />
                       {project.owner?.email?.split("@")[0] ?? "Owner"} ·{" "}
@@ -267,7 +266,7 @@ export default function ProjectsPage() {
                     {project.dueDate ? (
                       <span className="inline-flex shrink-0 items-center gap-1">
                         <Calendar className="h-3.5 w-3.5" />
-                        {new Date(project.dueDate).toLocaleDateString()}
+                        {formatDate(project.dueDate)}
                       </span>
                     ) : null}
                   </div>
@@ -280,34 +279,34 @@ export default function ProjectsPage() {
 
       {modalOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-scrim/50 backdrop-blur-sm sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleCreate}
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-2xl sm:rounded-2xl"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-ink">Create Project</h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-ink-400 hover:bg-slate-100"
+                className="rounded-lg p-1.5 text-muted hover:bg-subtle"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {formError ? (
-              <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">
+              <div className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">
                 {formError}
               </div>
             ) : null}
 
             <div className="mt-4 space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-medium text-ink-600">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Project Name *
                 </label>
                 <input
@@ -316,12 +315,12 @@ export default function ProjectsPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Mobile ERP Rollout"
-                  className="w-full rounded-xl border border-line px-3 py-2 text-sm focus:border-primary-500 focus:outline-none"
+                  className="w-full rounded-xl border border-line px-3 py-2 text-sm focus:border-primary focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-ink-600">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Description
                 </label>
                 <textarea
@@ -329,19 +328,19 @@ export default function ProjectsPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Goals, deliverables, scope..."
-                  className="w-full rounded-xl border border-line px-3 py-2 text-sm focus:border-primary-500 focus:outline-none"
+                  className="w-full rounded-xl border border-line px-3 py-2 text-sm focus:border-primary focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-ink-600">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Status
                   </label>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
                   >
                     <option value="PLANNING">Planning</option>
                     <option value="ACTIVE">Active</option>
@@ -349,13 +348,13 @@ export default function ProjectsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-ink-600">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Priority
                   </label>
                   <select
                     value={priority}
                     onChange={(e) => setPriority(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
                   >
                     <option value="LOW">Low</option>
                     <option value="MEDIUM">Medium</option>
@@ -367,7 +366,7 @@ export default function ProjectsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-ink-600">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Start Date
                   </label>
                   <input
@@ -378,7 +377,7 @@ export default function ProjectsPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-ink-600">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Due Date
                   </label>
                   <input
@@ -391,14 +390,14 @@ export default function ProjectsPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-ink-600">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Team Members ({selectedMembers.length} selected)
                 </label>
                 <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-line p-2">
                   {teamUsers.map((u) => (
                     <label
                       key={u.id}
-                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-50"
+                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-subtle"
                     >
                       <input
                         type="checkbox"
@@ -407,7 +406,7 @@ export default function ProjectsPage() {
                         className="rounded border-line"
                       />
                       <span className="truncate font-medium text-ink">{u.email}</span>
-                      <span className="ml-auto text-[10px] text-ink-400">{u.role}</span>
+                      <span className="ml-auto text-[10px] text-muted">{u.role}</span>
                     </label>
                   ))}
                 </div>
@@ -418,14 +417,14 @@ export default function ProjectsPage() {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-ink-600 hover:bg-slate-50"
+                className="rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-ink-soft hover:bg-subtle"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
+                className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-primary-hover disabled:opacity-50"
               >
                 {saving ? "Creating..." : "Create Project"}
               </button>

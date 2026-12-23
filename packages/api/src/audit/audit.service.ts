@@ -49,6 +49,14 @@ export interface AuditQuery {
   limit?: number;
 }
 
+/** A bare date means "up to the end of that day", not its first midnight. */
+function endBound(value: string) {
+  const end = new Date(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return { lte: end };
+  end.setUTCDate(end.getUTCDate() + 1);
+  return { lt: end };
+}
+
 @Injectable()
 export class AuditService {
   private readonly logger = new Logger(AuditService.name);
@@ -90,7 +98,7 @@ export class AuditService {
     if (query.startDate || query.endDate) {
       where.createdAt = {
         ...(query.startDate && { gte: new Date(query.startDate) }),
-        ...(query.endDate && { lte: new Date(query.endDate) }),
+        ...(query.endDate && endBound(query.endDate)),
       };
     }
 

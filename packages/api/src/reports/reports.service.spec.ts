@@ -51,7 +51,6 @@ describe("ReportsService", () => {
     jest.clearAllMocks();
     prisma = mockPrismaService;
     prisma.task.findMany.mockResolvedValue([]);
-    prisma.dailyReport.findMany.mockResolvedValue([]);
     prisma.user.findMany.mockResolvedValue([]);
     prisma.employeeProfile.findMany.mockResolvedValue([]);
     prisma.employeeProfile.findUnique.mockResolvedValue(null);
@@ -131,22 +130,23 @@ describe("ReportsService", () => {
       );
     });
 
-    it("computes per-employee compliance from submitted reports over working days", async () => {
-      prisma.user.findMany.mockResolvedValue([
-        { id: "emp-1", email: "emp@erp.test" },
-      ]);
-      prisma.dailyReport.findMany.mockResolvedValue([
-        { id: "r1", userId: "emp-1", status: "SUBMITTED", reportDate: new Date(2026, 11, 7) },
-        { id: "r2", userId: "emp-1", status: "REVIEWED", reportDate: new Date(2026, 11, 8) },
-      ]);
+    it("includes old overdue and blocked tasks outside the date range", async () => {
+      prisma.task.findMany.mockResolvedValue([]);
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.employeeProfile.findMany.mockResolvedValue([]);
 
-      // 2026-12-07 .. 2026-12-11 = 5 working days (Mon-Fri)
-      const result = await service.getOverview(admin, "org", {
-        startDate: "2026-12-07",
-        endDate: "2026-12-11",
-      });
+      await service.getOverview(
+        { id: "admin-1", email: "a@erp.test", role: Role.ADMIN, isActive: true },
+        "org",
+        {},
+      );
 
-      expect(result.employees[0].complianceRate).toBe(40);
+      expect(prisma.task.findMany.mock.calls[0][0].where.OR).toEqual(
+        expect.arrayContaining([
+          { status: { not: "COMPLETED" }, dueDate: { lt: expect.any(Date) } },
+          { status: "BLOCKED" },
+        ]),
+      );
     });
 
     it("groups a completion trend by day", async () => {
