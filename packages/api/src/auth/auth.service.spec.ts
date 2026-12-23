@@ -169,4 +169,14 @@ describe("AuthService", () => {
       ).rejects.toThrow("already exists");
     });
   });
+
+  describe("forgotPassword", () => {
+    it("answers the same for unknown and deactivated accounts", async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      await expect(service.forgotPassword("no@erp.test")).resolves.toBeUndefined();
+      prisma.user.findUnique.mockResolvedValue({ ...baseUser, isActive: false });
+      await expect(service.forgotPassword(baseUser.email)).resolves.toBeUndefined();
+      expect(prisma.passwordResetToken.create).not.toHaveBeenCalled();
+    });
+  });
 });

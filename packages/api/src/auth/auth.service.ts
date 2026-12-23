@@ -4,7 +4,6 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
-  BadRequestException,
   Logger,
   Optional,
 } from "@nestjs/common";
@@ -97,13 +96,8 @@ export class AuthService {
         ? await this.prisma.user.findUnique({ where: { email: trimmedEmail.toLowerCase() } })
         : null);
 
-    if (!user) {
-      throw new NotFoundException("User with this email does not exist");
-    }
-
-    if (!user.isActive) {
-      throw new BadRequestException("This account is deactivated. Please contact your administrator.");
-    }
+    // Same silent outcome either way, so this can't be used to discover accounts
+    if (!user || !user.isActive) return;
 
     const recipientEmail = user.email;
 
