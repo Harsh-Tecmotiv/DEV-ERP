@@ -403,4 +403,17 @@ describe("TasksService", () => {
       expect(prisma.task.delete).not.toHaveBeenCalled();
     });
   });
+
+  describe("blocked status", () => {
+    it("can only be entered and left through the blocker actions", async () => {
+      prisma.task.findUnique.mockResolvedValue({ ...task, status: "TODO" });
+      await expect(
+        service.update("task-1", { status: "BLOCKED" as any }, admin),
+      ).rejects.toThrow("/block");
+      prisma.task.findUnique.mockResolvedValue({ ...task, status: "BLOCKED" });
+      await expect(
+        service.update("task-1", { status: "TODO" as any }, admin),
+      ).rejects.toThrow("Resolve the blocker");
+    });
+  });
 });

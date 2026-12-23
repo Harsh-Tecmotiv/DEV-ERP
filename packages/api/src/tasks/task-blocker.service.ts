@@ -66,10 +66,15 @@ export class TaskBlockerService {
     } else if (currentUser.role === Role.SUB_ADMIN) {
       if (
         task.assigneeId !== currentUser.id &&
-        task.assignee?.employeeProfile?.subAdminId !== currentUser.id
+        task.assignee?.employeeProfile?.subAdminId !== currentUser.id &&
+        task.assignee?.employeeProfile?.reportingManagerId !== currentUser.id
       ) {
         throw new ForbiddenException("You can only block tasks of your team members");
       }
+    }
+
+    if (task.status === "COMPLETED") {
+      throw new BadRequestException("A completed task cannot be blocked");
     }
 
     // Cannot block an already blocked task
@@ -141,7 +146,8 @@ export class TaskBlockerService {
     return updatedTask;
   }
 
-  async resolveBlocker(taskId: string, resolvedById: string) {
+  async resolveBlocker(taskId: string, currentUser: CurrentUser) {
+    const resolvedById = currentUser.id;
     const activeBlocker = await this.prisma.taskBlocker.findFirst({
       where: { taskId, resolvedDate: null },
       include: {
@@ -160,11 +166,14 @@ export class TaskBlockerService {
       throw new NotFoundException("no active blocker");
     }
 
-    // Permission: resolver must be the assignee, manager, or Admin
+    // Permission: resolver must be the assignee, creator, team manager, or Admin
     const task = activeBlocker.task;
     const isAssignee = task.assigneeId === resolvedById;
+    const profile = task.assignee?.employeeProfile;
     const isManager =
-      task.assignee?.employeeProfile?.reportingManagerId === resolvedById;
+      currentUser.role === Role.ADMIN ||
+      profile?.reportingManagerId === resolvedById ||
+      profile?.subAdminId === resolvedById;
     const isCreator = task.createdById === resolvedById;
 
     if (!isAssignee && !isManager && !isCreator) {

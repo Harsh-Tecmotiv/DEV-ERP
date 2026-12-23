@@ -352,6 +352,7 @@ export class TasksService {
     if (currentUser.role === Role.EMPLOYEE && data.difficultyGrade) {
       throw new ForbiddenException("Employees cannot set task difficulty grades");
     }
+    this.guardBlockedStatus((data as any).status);
     const projectId = await this.validateProjectForTask(data.projectId, currentUser);
     await this.validateAssignee(data.assigneeId, currentUser);
     await this.enforceWorkloadCheck(data.assigneeId, currentUser, {
@@ -408,6 +409,7 @@ export class TasksService {
     if (currentUser.role === Role.EMPLOYEE && data.difficultyGrade) {
       throw new ForbiddenException("Employees cannot set task difficulty grades");
     }
+    this.guardBlockedStatus((data as any).status);
     const projectId = await this.validateProjectForTask(data.projectId, currentUser);
     await this.validateAssignee(data.assigneeId, currentUser);
     await this.enforceWorkloadCheck(data.assigneeId, currentUser, {
@@ -497,6 +499,18 @@ export class TasksService {
     );
   }
 
+  private guardBlockedStatus(next?: string | null, previous?: string) {
+    if (next === undefined || next === null || next === previous) return;
+    if (next === TaskStatus.BLOCKED) {
+      throw new BadRequestException(
+        "Blocking a task requires a reason and blockedByPerson via /tasks/:id/block",
+      );
+    }
+    if (previous === TaskStatus.BLOCKED) {
+      throw new BadRequestException("Resolve the blocker before changing the status");
+    }
+  }
+
   async update(id: string, data: UpdateTaskInput, currentUser: CurrentUser) {
     const task = await this.prisma.task.findUnique({ where: { id } });
 
@@ -520,6 +534,8 @@ export class TasksService {
         );
       }
     }
+
+    this.guardBlockedStatus(data.status, task.status);
 
     const assigneeChanged =
       data.assigneeId !== undefined && data.assigneeId !== task.assigneeId;
@@ -644,12 +660,6 @@ export class TasksService {
       incompleteSubtasksOverrideReason?: string;
     },
   ) {
-    if (status === TaskStatus.BLOCKED) {
-      throw new BadRequestException(
-        "Blocking a task requires a reason and blockedByPerson via /tasks/:id/block",
-      );
-    }
-
     const task = await this.prisma.task.findUnique({ where: { id } });
 
     if (!task) {
@@ -671,6 +681,8 @@ export class TasksService {
         options?.incompleteSubtasksOverrideReason,
       );
     }
+
+    this.guardBlockedStatus(status, task.status);
 
     const updateData: any = { status };
 

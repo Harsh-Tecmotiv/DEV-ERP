@@ -45,7 +45,7 @@ export class TaskBlockerController {
     @Param("id") id: string,
     @CurrentUser() user: any,
   ) {
-    return this.taskBlockerService.resolveBlocker(id, user.id);
+    return this.taskBlockerService.resolveBlocker(id, user);
   }
 
   @Get(":id/blocker-history")
