@@ -13,6 +13,9 @@ import { defaultBodyToObject } from "./common/middleware/default-body.middleware
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  // Behind Render's proxy: without this every user shares one rate limit
+  app.getHttpAdapter().getInstance().set("trust proxy", 1);
+
   app.use(helmet({ contentSecurityPolicy: false }));
   app.enableCors({
     origin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
