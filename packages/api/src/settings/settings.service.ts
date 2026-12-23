@@ -1,11 +1,7 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { z } from "zod";
 import { PrismaService } from "../prisma/prisma.service";
-import {
-  DEFAULT_DIFFICULTY_LABELS,
-  DEFAULT_DIFFICULTY_WEIGHTS,
-  DEFAULT_WORKLOAD_THRESHOLDS,
-} from "@erp/shared";
+import { DEFAULT_DIFFICULTY_LABELS, DEFAULT_DIFFICULTY_WEIGHTS, DEFAULT_WORKLOAD_THRESHOLDS, DEFAULT_TIME_ZONE, todayIn } from "@erp/shared";
 
 interface SettingDefinition {
   category: string;
@@ -26,8 +22,15 @@ export const SETTING_DEFINITIONS: Record<string, SettingDefinition> = {
   },
   "organization.timezone": {
     category: "Organization",
-    defaultValue: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    schema: z.string().min(1),
+    defaultValue: DEFAULT_TIME_ZONE,
+    schema: z.string().refine((value) => {
+      try {
+        todayIn(value);
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Unknown time zone, use a name such as Asia/Kolkata"),
   },
   "users.defaultRole": {
     category: "User management",

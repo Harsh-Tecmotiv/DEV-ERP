@@ -1,11 +1,13 @@
 import { Controller, Get, Query, Res } from "@nestjs/common";
 import { Response } from "express";
 import { z } from "zod";
-import { ReportExportType, Role } from "@erp/shared";
+import { ReportExportType, Role, addDays, dateKey } from "@erp/shared";
 import { Auth } from "../common/decorators/auth.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
 import { ReportFilters, ReportScope, ReportsService } from "./reports.service";
 import { ExportService } from "./export.service";
+import { orgClock } from "../common/org-time";
+import { PrismaService } from "../prisma/prisma.service";
 
 const EXPORT_TYPES = [
   ReportExportType.WORK_REPORT,
@@ -38,6 +40,7 @@ export class ReportsController {
   constructor(
     private readonly reportsService: ReportsService,
     private readonly exportService: ExportService,
+    private readonly prisma: PrismaService,
   ) {}
 
   private scopeFor(user: any, query: any): ReportScope {
@@ -89,14 +92,12 @@ export class ReportsController {
     // Reject another team's ids here too, before the file starts.
     await this.reportsService.resolveScope(user, filters);
 
-    const { start, end } = this.reportsService.resolveRange(filters);
-    const day = (date: Date) =>
-      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    const lastDay = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
+    const { today } = await orgClock(this.prisma);
+    const { start, end } = this.reportsService.resolveRange(filters, today);
     const filename =
       parsed.type === ReportExportType.WORK_REPORT
-        ? `work-report-${day(start)}-to-${day(lastDay)}.xlsx`
-        : `employees-${day(new Date())}.xlsx`;
+        ? `work-report-${dateKey(start)}-to-${dateKey(addDays(end, -1))}.xlsx`
+        : `employees-${dateKey(today)}.xlsx`;
 
     res.setHeader(
       "Content-Type",

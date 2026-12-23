@@ -1,7 +1,8 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
+import { orgClock } from "../common/org-time";
 import { PrismaService } from "../prisma/prisma.service";
 import { getSubAdminTeamIds } from "../projects/project-access.helper";
-import { ProjectStatus, Role, TaskStatus } from "@erp/shared";
+import { ProjectStatus, Role, TaskStatus, addDays, dateKey, toCalendarDate, todayIn, zonedDayStart } from "@erp/shared";
 
 export type ReportScope = "org" | "team" | "me";
 
@@ -105,50 +106,27 @@ const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Local-midnight date from a Date, a `YYYY-MM-DD` string, or today. */
-  normalizeDate(input?: string | Date): Date {
-    if (!input) {
-      const now = new Date();
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    }
-    if (input instanceof Date) {
-      return new Date(input.getFullYear(), input.getMonth(), input.getDate());
-    }
-    const [y, m, d] = input.slice(0, 10).split("-").map(Number);
-    if (!y || !m || !d) {
-      const now = new Date();
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    }
-    return new Date(y, m - 1, d);
-  }
-
-  private addDays(date: Date, days: number): Date {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-  }
-
-  private dateKey(date: Date): string {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
-
-  resolveRange(filters: ReportFilters): { start: Date; end: Date } {
+  /** Calendar days; `end` is exclusive. Defaults to the last 30 days. */
+  resolveRange(filters: ReportFilters, today: Date): { start: Date; end: Date } {
     if (filters.startDate || filters.endDate) {
-      const start = this.normalizeDate(filters.startDate ?? filters.endDate);
-      const last = this.normalizeDate(filters.endDate ?? filters.startDate);
-      return { start, end: this.addDays(last, 1) };
+      const start = toCalendarDate(filters.startDate ?? filters.endDate) ?? today;
+      const last = toCalendarDate(filters.endDate ?? filters.startDate) ?? today;
+      return { start, end: addDays(last, 1) };
     }
-    const today = this.normalizeDate();
-    return { start: this.addDays(today, -29), end: this.addDays(today, 1) };
+    return { start: addDays(today, -29), end: addDays(today, 1) };
   }
 
-  private rangeClause(start: Date, end: Date) {
+  private rangeClause(start: Date, end: Date, timeZone: string) {
+    // completedAt and createdAt are instants, so their days begin locally.
+    const instants = {
+      gte: zonedDayStart(start, timeZone),
+      lt: zonedDayStart(end, timeZone),
+    };
     return [
       { startDate: { gte: start, lt: end } },
       { dueDate: { gte: start, lt: end } },
-      { completedAt: { gte: start, lt: end } },
-      { createdAt: { gte: start, lt: end } },
+      { completedAt: instants },
+      { createdAt: instants },
       { AND: [{ startDate: { lt: end } }, { dueDate: { gte: start } }] },
     ];
   }
@@ -206,7 +184,10 @@ export class ReportsService {
     scope: ReportScope,
     filters: ReportFilters = {},
   ): Promise<ReportOverview> {
-    const { start, end } = this.resolveRange(filters);
+    const { timeZone, today } = await orgClock(this.prisma);
+    const { start, end } = this.resolveRange(filters, today);
+    const from = zonedDayStart(start, timeZone);
+    const to = zonedDayStart(end, timeZone);
     const { taskWhere, employeeIds } =
       await this.resolveScope(currentUser, filters);
 
@@ -220,12 +201,11 @@ export class ReportsService {
     if (filters.priority) where.priority = filters.priority;
     // Unfinished overdue or blocked work matters however old it is.
     where.OR = [
-      ...this.rangeClause(start, end),
-      { status: { not: TaskStatus.COMPLETED }, dueDate: { lt: this.normalizeDate() } },
+      ...this.rangeClause(start, end, timeZone),
+      { status: { not: TaskStatus.COMPLETED }, dueDate: { lt: today } },
       { status: TaskStatus.BLOCKED },
     ];
 
-    const today = this.normalizeDate();
     const memberWhere: any = { role: Role.EMPLOYEE, isActive: true };
     if (employeeIds) memberWhere.id = { in: employeeIds };
 
@@ -331,14 +311,14 @@ export class ReportsService {
       employees.set(task.assigneeId, row);
 
       if (task.completedAt) {
-        const key = this.dateKey(new Date(task.completedAt));
-        if (new Date(task.completedAt) >= start && new Date(task.completedAt) < end) {
+        const key = dateKey(todayIn(timeZone, new Date(task.completedAt)));
+        if (new Date(task.completedAt) >= from && new Date(task.completedAt) < to) {
           completedByDay.set(key, (completedByDay.get(key) ?? 0) + 1);
         }
       }
       if (task.createdAt) {
-        const key = this.dateKey(new Date(task.createdAt));
-        if (new Date(task.createdAt) >= start && new Date(task.createdAt) < end) {
+        const key = dateKey(todayIn(timeZone, new Date(task.createdAt)));
+        if (new Date(task.createdAt) >= from && new Date(task.createdAt) < to) {
           createdByDay.set(key, (createdByDay.get(key) ?? 0) + 1);
         }
       }
@@ -394,8 +374,8 @@ export class ReportsService {
     return {
       scope,
       range: {
-        start: this.dateKey(start),
-        end: this.dateKey(this.addDays(end, -1)),
+        start: dateKey(start),
+        end: dateKey(addDays(end, -1)),
       },
       summary: {
         totalTasks,

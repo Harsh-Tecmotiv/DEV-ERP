@@ -3,9 +3,10 @@ import {
   NotFoundException,
   Optional,
 } from "@nestjs/common";
+import { orgClock } from "../common/org-time";
 import { PrismaService } from "../prisma/prisma.service";
 import { WorkloadService } from "../workload/workload.service";
-import { Role, TaskStatus, ProjectStatus } from "@erp/shared";
+import { Role, TaskStatus, ProjectStatus, addDays } from "@erp/shared";
 
 interface CurrentUser {
   id: string;
@@ -52,14 +53,14 @@ export class DashboardService {
     });
 
     // Upcoming deadlines (tasks due in next 7 days, not completed)
-    const sevenDaysFromNow = new Date();
-    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+    const { today } = await orgClock(this.prisma);
+    const sevenDaysFromNow = addDays(today, 7);
 
     const upcomingDeadlines = await this.prisma.task.findMany({
       where: {
         status: { not: TaskStatus.COMPLETED },
         dueDate: {
-          gte: new Date(),
+          gte: today,
           lte: sevenDaysFromNow,
         },
       },
@@ -92,12 +93,10 @@ export class DashboardService {
         onHold: projects.filter((p) => p.status === ProjectStatus.ON_HOLD).length,
         completed: projects.filter((p) => p.status === ProjectStatus.COMPLETED).length,
       };
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
       overdueTasks = await this.prisma.task.count({
         where: {
           status: { not: TaskStatus.COMPLETED },
-          dueDate: { lt: todayStart },
+          dueDate: { lt: today },
         },
       });
     }
@@ -179,15 +178,15 @@ export class DashboardService {
     });
 
     // Upcoming deadlines for team
-    const sevenDaysFromNow = new Date();
-    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+    const { today } = await orgClock(this.prisma);
+    const sevenDaysFromNow = addDays(today, 7);
 
     const upcomingDeadlines = await this.prisma.task.findMany({
       where: {
         assigneeId: { in: teamUserIds },
         status: { not: TaskStatus.COMPLETED },
         dueDate: {
-          gte: new Date(),
+          gte: today,
           lte: sevenDaysFromNow,
         },
       },
@@ -231,13 +230,11 @@ export class DashboardService {
         completed: teamSubtasks.filter((s) => s.status === TaskStatus.COMPLETED).length,
         blocked: teamSubtasks.filter((s) => s.status === TaskStatus.BLOCKED).length,
       };
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
       overdueTasks = await this.prisma.task.count({
         where: {
           assigneeId: { in: teamUserIds },
           status: { not: TaskStatus.COMPLETED },
-          dueDate: { lt: todayStart },
+          dueDate: { lt: today },
         },
       });
     }
@@ -304,11 +301,9 @@ export class DashboardService {
       }),
     ]);
 
-    // Today's priorities (in-progress or todo tasks, due soon)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    // Today's priorities: unfinished work due today or tomorrow
+    const { today } = await orgClock(this.prisma);
+    const tomorrow = addDays(today, 1);
 
     const todaysPriorities = await this.prisma.task.findMany({
       where: {
@@ -321,15 +316,14 @@ export class DashboardService {
     });
 
     // Upcoming deadlines
-    const sevenDaysFromNow = new Date();
-    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+    const sevenDaysFromNow = addDays(today, 7);
 
     const upcomingDeadlines = await this.prisma.task.findMany({
       where: {
         assigneeId: employeeId,
         status: { not: TaskStatus.COMPLETED },
         dueDate: {
-          gte: new Date(),
+          gte: today,
           lte: sevenDaysFromNow,
         },
       },

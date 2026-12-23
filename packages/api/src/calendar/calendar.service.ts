@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, Optional } from "@nestjs/common";
+import { orgClock } from "../common/org-time";
 import { PrismaService } from "../prisma/prisma.service";
-import { ProjectStatus, Role, TaskStatus } from "@erp/shared";
+import { ProjectStatus, Role, TaskStatus, addDays, dateKey, toCalendarDate, todayIn, zonedDayStart } from "@erp/shared";
 import { CalendarEventsService } from "./calendar-events.service";
 
 export type CalendarView = "month" | "week" | "day";
@@ -61,63 +62,39 @@ export class CalendarService {
     @Optional() private readonly calendarEventsService?: CalendarEventsService,
   ) {}
 
-  /** Local-midnight date from a Date, a `YYYY-MM-DD` string, or today. */
-  normalizeDate(input?: string | Date): Date {
-    if (!input) {
-      const now = new Date();
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    }
-    if (input instanceof Date) {
-      return new Date(input.getFullYear(), input.getMonth(), input.getDate());
-    }
-    const [y, m, d] = input.slice(0, 10).split("-").map(Number);
-    if (!y || !m || !d) {
-      const now = new Date();
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    }
-    return new Date(y, m - 1, d);
-  }
-
-  private addDays(date: Date, days: number): Date {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-  }
-
-  private dateKey(date: Date): string {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
-
   private startOfWeek(date: Date): Date {
-    const diff = (date.getDay() + 6) % 7; // Monday = 0
-    return this.addDays(date, -diff);
+    const diff = (date.getUTCDay() + 6) % 7; // Monday = 0
+    return addDays(date, -diff);
   }
 
-  private resolveRange(filters: CalendarFilters): {
+  private resolveRange(
+    filters: CalendarFilters,
+    today: Date,
+  ): {
     start: Date;
     end: Date;
     anchor: Date;
   } {
-    const anchor = this.normalizeDate(filters.date);
+    const day = (value?: string) => toCalendarDate(value) ?? today;
+    const anchor = day(filters.date);
 
     if (filters.startDate || filters.endDate) {
-      const start = this.normalizeDate(filters.startDate ?? filters.endDate);
-      const last = this.normalizeDate(filters.endDate ?? filters.startDate);
-      return { start, end: this.addDays(last, 1), anchor };
+      const start = day(filters.startDate ?? filters.endDate);
+      const last = day(filters.endDate ?? filters.startDate);
+      return { start, end: addDays(last, 1), anchor };
     }
 
     const view = filters.view ?? "month";
     if (view === "week") {
       const start = this.startOfWeek(anchor);
-      return { start, end: this.addDays(start, 7), anchor };
+      return { start, end: addDays(start, 7), anchor };
     }
     if (view === "day") {
-      return { start: anchor, end: this.addDays(anchor, 1), anchor };
+      return { start: anchor, end: addDays(anchor, 1), anchor };
     }
     return {
-      start: new Date(anchor.getFullYear(), anchor.getMonth(), 1),
-      end: new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1),
+      start: new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), 1)),
+      end: new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 1)),
       anchor,
     };
   }
@@ -173,28 +150,39 @@ export class CalendarService {
     return { taskWhere, employeeIds };
   }
 
-  private rangeClause(start: Date, end: Date) {
+  private rangeClause(start: Date, end: Date, timeZone: string) {
     return [
       { startDate: { gte: start, lt: end } },
       { dueDate: { gte: start, lt: end } },
-      { completedAt: { gte: start, lt: end } },
+      {
+        completedAt: {
+          gte: zonedDayStart(start, timeZone),
+          lt: zonedDayStart(end, timeZone),
+        },
+      },
       // A task spanning the whole range has neither edge inside it.
       { AND: [{ startDate: { lt: end } }, { dueDate: { gte: start } }] },
     ];
   }
 
-  private toTaskEntry(task: any, anchor: Date): CalendarEntry {
-    const date = task.startDate ?? task.dueDate ?? task.completedAt;
+  private toTaskEntry(
+    task: any,
+    { today, timeZone }: { today: Date; timeZone: string },
+  ): CalendarEntry {
+    const date =
+      task.startDate ??
+      task.dueDate ??
+      (task.completedAt ? todayIn(timeZone, new Date(task.completedAt)) : today);
     const overdue =
       !!task.dueDate &&
       task.status !== TaskStatus.COMPLETED &&
-      new Date(task.dueDate).getTime() < anchor.getTime();
+      new Date(task.dueDate).getTime() < today.getTime();
 
     return {
       kind: "TASK",
       id: task.id,
       title: task.title,
-      date: new Date(date ?? anchor).toISOString(),
+      date: new Date(date).toISOString(),
       start: task.startDate ? new Date(task.startDate).toISOString() : null,
       due: task.dueDate ? new Date(task.dueDate).toISOString() : null,
       completedAt: task.completedAt
@@ -212,7 +200,9 @@ export class CalendarService {
   }
 
   async getCalendar(currentUser: CurrentUser, filters: CalendarFilters = {}) {
-    const { start, end, anchor } = this.resolveRange(filters);
+    const clock = await orgClock(this.prisma);
+    const { today, timeZone } = clock;
+    const { start, end, anchor } = this.resolveRange(filters, today);
     const scope = await this.resolveScope(currentUser, filters);
 
     const where: any = {
@@ -223,7 +213,7 @@ export class CalendarService {
     };
     if (filters.status) where.status = filters.status;
     if (filters.priority) where.priority = filters.priority;
-    where.OR = this.rangeClause(start, end);
+    where.OR = this.rangeClause(start, end, timeZone);
 
     const assigneeSelect = { select: { id: true, email: true } };
 
@@ -249,13 +239,13 @@ export class CalendarService {
     ]);
 
     const entries: CalendarEntry[] = tasks.map((t) =>
-      this.toTaskEntry(t, anchor),
+      this.toTaskEntry(t, clock),
     );
 
     if (typeof this.prisma.subtask?.findMany === "function") {
       const subWhere: any = {
         ...scope.taskWhere,
-        OR: this.rangeClause(start, end),
+        OR: this.rangeClause(start, end, timeZone),
         task: {
           project: { status: { not: ProjectStatus.ARCHIVED } },
         },
@@ -269,16 +259,19 @@ export class CalendarService {
         orderBy: [{ dueDate: "asc" }, { priority: "desc" }],
       });
       for (const sub of subtasks) {
-        const date = sub.startDate ?? sub.dueDate ?? sub.completedAt;
+        const date =
+          sub.startDate ??
+          sub.dueDate ??
+          (sub.completedAt ? todayIn(clock.timeZone, new Date(sub.completedAt)) : today);
         const overdue =
           !!sub.dueDate &&
           sub.status !== TaskStatus.COMPLETED &&
-          new Date(sub.dueDate).getTime() < anchor.getTime();
+          new Date(sub.dueDate).getTime() < today.getTime();
         entries.push({
           kind: "TASK",
           id: sub.id,
           title: sub.title,
-          date: new Date(date ?? anchor).toISOString(),
+          date: new Date(date).toISOString(),
           start: sub.startDate ? new Date(sub.startDate).toISOString() : null,
           due: sub.dueDate ? new Date(sub.dueDate).toISOString() : null,
           completedAt: sub.completedAt
@@ -297,12 +290,12 @@ export class CalendarService {
     }
 
     if (this.calendarEventsService) {
-      const lastDay = this.addDays(end, -1);
+      const lastDay = addDays(end, -1);
       const { events } = await this.calendarEventsService.getEvents(
         currentUser,
         {
-          startDate: this.dateKey(start),
-          endDate: this.dateKey(lastDay),
+          startDate: dateKey(start),
+          endDate: dateKey(lastDay),
         },
       );
       for (const ev of events) {
@@ -336,7 +329,7 @@ export class CalendarService {
         a.title.localeCompare(b.title),
     );
 
-    const todayEnd = this.addDays(anchor, 1);
+    const todayEnd = addDays(anchor, 1);
     const summary = {
       totalTasks: tasks.length,
       completed: tasks.filter((t) => t.status === TaskStatus.COMPLETED).length,
@@ -344,7 +337,7 @@ export class CalendarService {
         (t) =>
           t.dueDate &&
           t.status !== TaskStatus.COMPLETED &&
-          new Date(t.dueDate) < anchor,
+          new Date(t.dueDate) < today,
       ).length,
       dueToday: tasks.filter(
         (t) =>
@@ -357,11 +350,11 @@ export class CalendarService {
 
     return {
       range: {
-        start: this.dateKey(start),
-        end: this.dateKey(this.addDays(end, -1)),
+        start: dateKey(start),
+        end: dateKey(addDays(end, -1)),
       },
       entries,
-      upcoming: upcomingTasks.map((t) => this.toTaskEntry(t, anchor)),
+      upcoming: upcomingTasks.map((t) => this.toTaskEntry(t, clock)),
       summary,
     };
   }
@@ -375,7 +368,8 @@ export class CalendarService {
       assigneeId?: string;
     } = {},
   ) {
-    const { start, end } = this.resolveRange({ ...filters, view: "month" });
+    const { timeZone, today } = await orgClock(this.prisma);
+    const { start, end } = this.resolveRange({ ...filters, view: "month" }, today);
     const scope = await this.resolveScope(currentUser, filters);
 
     const userWhere: any = { isActive: true };
@@ -391,7 +385,7 @@ export class CalendarService {
         where: {
           ...scope.taskWhere,
           status: { not: TaskStatus.COMPLETED },
-          OR: this.rangeClause(start, end),
+          OR: this.rangeClause(start, end, timeZone),
         },
         select: {
           id: true,
@@ -411,7 +405,7 @@ export class CalendarService {
       byUser.set(task.assigneeId, list);
     }
 
-    const rangeLast = this.addDays(end, -1);
+    const rangeLast = addDays(end, -1);
     const employees = users.map((user) => {
       const own = byUser.get(user.id) ?? [];
       const days = new Map<string, { taskCount: number; effortHours: number }>();
@@ -420,12 +414,12 @@ export class CalendarService {
       for (const task of own) {
         const effort = Number(task.estimatedEffort ?? 0);
         effortHours += effort;
-        const from = this.normalizeDate(task.startDate ?? task.dueDate);
-        const to = this.normalizeDate(task.dueDate ?? task.startDate);
+        const from = (task.startDate ?? task.dueDate)!;
+        const to = (task.dueDate ?? task.startDate)!;
         const first = from < start ? start : from;
         const last = to > rangeLast ? rangeLast : to;
-        for (let day = first; day <= last; day = this.addDays(day, 1)) {
-          const key = this.dateKey(day);
+        for (let day = first; day <= last; day = addDays(day, 1)) {
+          const key = dateKey(day);
           const cell = days.get(key) ?? { taskCount: 0, effortHours: 0 };
           cell.taskCount += 1;
           cell.effortHours += effort;
@@ -463,10 +457,10 @@ export class CalendarService {
         for (let j = i + 1; j < own.length; j++) {
           const a = own[i];
           const b = own[j];
-          const aStart = this.normalizeDate(a.startDate ?? a.dueDate);
-          const aEnd = this.normalizeDate(a.dueDate ?? a.startDate);
-          const bStart = this.normalizeDate(b.startDate ?? b.dueDate);
-          const bEnd = this.normalizeDate(b.dueDate ?? b.startDate);
+          const aStart = (a.startDate ?? a.dueDate);
+          const aEnd = (a.dueDate ?? a.startDate);
+          const bStart = (b.startDate ?? b.dueDate);
+          const bEnd = (b.dueDate ?? b.startDate);
           if (
             Math.max(aStart.getTime(), bStart.getTime()) <=
             Math.min(aEnd.getTime(), bEnd.getTime())
@@ -491,7 +485,7 @@ export class CalendarService {
     });
 
     return {
-      range: { start: this.dateKey(start), end: this.dateKey(rangeLast) },
+      range: { start: dateKey(start), end: dateKey(rangeLast) },
       employees,
     };
   }

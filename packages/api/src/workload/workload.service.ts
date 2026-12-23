@@ -3,16 +3,8 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import {
-  DEFAULT_DIFFICULTY_LABELS,
-  DEFAULT_DIFFICULTY_WEIGHTS,
-  DEFAULT_WORKLOAD_THRESHOLDS,
-  DifficultyGrade,
-  ProjectStatus,
-  Role,
-  TaskStatus,
-  WorkloadLevel,
-} from "@erp/shared";
+import { DEFAULT_DIFFICULTY_LABELS, DEFAULT_DIFFICULTY_WEIGHTS, DEFAULT_WORKLOAD_THRESHOLDS, DifficultyGrade, ProjectStatus, Role, TaskStatus, WorkloadLevel, addDays } from "@erp/shared";
+import { orgClock } from "../common/org-time";
 import { PrismaService } from "../prisma/prisma.service";
 import { getSubAdminTeamIds } from "../projects/project-access.helper";
 
@@ -121,9 +113,8 @@ export class WorkloadService {
       orderBy: { email: "asc" },
     });
 
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const next7Days = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const { today: todayStart } = await orgClock(this.prisma);
+    const next7Days = addDays(todayStart, 7);
 
     const activeProjectFilter = {
       status: {

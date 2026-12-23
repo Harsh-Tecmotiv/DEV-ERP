@@ -1,12 +1,8 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import * as ExcelJS from "exceljs";
+import { orgClock } from "../common/org-time";
 import { PrismaService } from "../prisma/prisma.service";
-import {
-  ReportExportType,
-  ProjectStatus,
-  Role,
-  TaskStatus,
-} from "@erp/shared";
+import { ReportExportType, ProjectStatus, Role, TaskStatus, todayIn, zonedDayStart } from "@erp/shared";
 import { ReportFilters, ReportsService } from "./reports.service";
 
 export const EXPORT_BATCH_SIZE = 500;
@@ -242,8 +238,15 @@ export class ExportService {
       currentUser,
       filters,
     );
-    const { start, end } = this.reportsService.resolveRange(filters);
-    const today = this.reportsService.normalizeDate();
+    const { timeZone, today } = await orgClock(this.prisma);
+    const { start, end } = this.reportsService.resolveRange(filters, today);
+    const from = zonedDayStart(start, timeZone);
+    const to = zonedDayStart(end, timeZone);
+    // The organisation's calendar day on which something happened
+    const dayOf = (value: Date | string | null | undefined) => {
+      const instant = toDate(value);
+      return instant ? todayIn(timeZone, instant) : null;
+    };
 
     const assigned = employeeIds ? { assigneeId: { in: employeeIds } } : {};
     const liveProject = { status: { not: ProjectStatus.ARCHIVED } };
@@ -251,8 +254,8 @@ export class ExportService {
     // Finished inside the period, or still open and already existing by its end.
     const inPeriod = {
       OR: [
-        { completedAt: { gte: start, lt: end } },
-        { status: { not: TaskStatus.COMPLETED }, createdAt: { lt: end } },
+        { completedAt: { gte: from, lt: to } },
+        { status: { not: TaskStatus.COMPLETED }, createdAt: { lt: to } },
       ],
     };
     const person = { select: { email: true } };
@@ -286,8 +289,8 @@ export class ExportService {
       }),
       this.prisma.taskBlocker.findMany({
         where: {
-          blockedDate: { lt: end },
-          OR: [{ resolvedDate: null }, { resolvedDate: { gte: start } }],
+          blockedDate: { lt: to },
+          OR: [{ resolvedDate: null }, { resolvedDate: { gte: from } }],
           task: {
             ...assigned,
             ...priority,
@@ -333,9 +336,9 @@ export class ExportService {
       priority: titleCase(row.priority),
       status: row.status,
       dueDate: toDate(row.dueDate),
-      completedAt: toDate(row.completedAt),
+      completedAt: dayOf(row.completedAt),
       comment: row.comments?.[0]?.content ?? null,
-      commentedAt: toDate(row.comments?.[0]?.createdAt),
+      commentedAt: dayOf(row.comments?.[0]?.createdAt),
     });
     const items: WorkItem[] = [
       ...tasks.map((t: any) => toItem(t, t.project?.name ?? "", t.title, null)),
@@ -394,7 +397,7 @@ export class ExportService {
           dueDate: i.dueDate,
           late:
             i.dueDate && i.completedAt
-              ? i.completedAt.getTime() >= i.dueDate.getTime() + DAY_MS
+              ? i.completedAt > i.dueDate
                 ? "Yes"
                 : "No"
               : null,
@@ -427,8 +430,8 @@ export class ExportService {
         subtask: null,
         reason: b.reason,
         waitingOn: b.blockedByPerson,
-        since: toDate(b.blockedDate),
-        cleared: toDate(b.resolvedDate),
+        since: dayOf(b.blockedDate),
+        cleared: dayOf(b.resolvedDate),
         days: Math.floor(
           ((toDate(b.resolvedDate)?.getTime() ?? now) -
             new Date(b.blockedDate).getTime()) /
