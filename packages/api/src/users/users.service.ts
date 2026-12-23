@@ -158,6 +158,8 @@ export class UsersService {
       throw new BadRequestException("You cannot deactivate or demote your own account");
     }
 
+    if (data.email) data = { ...data, email: data.email.trim().toLowerCase() };
+
     // Prevent email conflict
     if (data.email && data.email !== user.email) {
       const existing = await this.prisma.user.findUnique({ where: { email: data.email } });

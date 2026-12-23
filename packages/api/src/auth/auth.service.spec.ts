@@ -179,4 +179,14 @@ describe("AuthService", () => {
       expect(prisma.passwordResetToken.create).not.toHaveBeenCalled();
     });
   });
+
+  describe("email case", () => {
+    it("matches emails regardless of case", async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      await expect(service.login(" Admin@ERP.test ", "x")).rejects.toThrow();
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({
+        where: { email: "admin@erp.test" },
+      });
+    });
+  });
 });

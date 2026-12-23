@@ -29,6 +29,7 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string) {
+    email = email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email } });
 
     if (!user || !user.isActive) {
@@ -89,12 +90,9 @@ export class AuthService {
   }
 
   async forgotPassword(email: string) {
-    const trimmedEmail = email.trim();
-    const user =
-      (await this.prisma.user.findUnique({ where: { email: trimmedEmail } })) ??
-      (trimmedEmail.toLowerCase() !== trimmedEmail
-        ? await this.prisma.user.findUnique({ where: { email: trimmedEmail.toLowerCase() } })
-        : null);
+    const user = await this.prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+    });
 
     // Same silent outcome either way, so this can't be used to discover accounts
     if (!user || !user.isActive) return;
@@ -193,6 +191,7 @@ export class AuthService {
       throw new ForbiddenException("Only Admins can invite users");
     }
 
+    data = { ...data, email: data.email.trim().toLowerCase() };
     const existing = await this.prisma.user.findUnique({ where: { email: data.email } });
     if (existing) {
       throw new ConflictException("A user with this email already exists");
