@@ -272,7 +272,7 @@ export class AuthService {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
     let result = "";
     for (let i = 0; i < 14; i++) {
-      result += chars.charAt(Math.floor(Math.random() * chars.length));
+      result += chars.charAt(randomInt(chars.length));
     }
     return result;
   }
