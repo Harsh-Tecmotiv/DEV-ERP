@@ -69,4 +69,21 @@ describe("HttpExceptionFilter", () => {
     filter.catch(invalid, hostWith(response));
     expect(response.status).toHaveBeenLastCalledWith(400);
   });
+
+  it("keeps a custom code and the workload figures", () => {
+    filter.catch(
+      new ForbiddenException({
+        code: "WORKLOAD_WARNING",
+        message: "Overloaded",
+        assessment: { projectedScore: 40 },
+      }),
+      hostWith(response),
+    );
+    expect(response.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: { code: "WORKLOAD_WARNING", message: "Overloaded" },
+        assessment: { projectedScore: 40 },
+      }),
+    );
+  });
 });

@@ -13,18 +13,21 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let status = 500;
     let code = "INTERNAL_SERVER_ERROR";
+    let assessment: unknown;
     let message = "An unexpected error occurred";
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
       const res = exception.getResponse() as
         | string
-        | { message: string | string[]; error?: string };
+        | { message: string | string[]; error?: string; code?: string; assessment?: unknown };
       if (typeof res === "string") {
         message = res;
       } else {
         message = Array.isArray(res.message) ? res.message[0] : res.message ?? message;
-        code = res.error ?? `HTTP_${status}`;
+        code = res.code ?? res.error ?? `HTTP_${status}`;
+        // The web shows the figures behind a workload refusal
+        assessment = res.assessment;
       }
     } else if (exception instanceof ZodError) {
       status = 400;
@@ -50,6 +53,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.status(status).json({
       success: false,
       error: errorBody,
+      ...(assessment ? { assessment } : {}),
       path: request.url,
       timestamp: new Date().toISOString(),
     });
