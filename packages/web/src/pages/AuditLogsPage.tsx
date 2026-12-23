@@ -8,7 +8,7 @@ import { AlertCircle, ChevronLeft, ChevronRight, ScrollText } from "lucide-react
 const PAGE_SIZE = 25;
 
 const inputClass =
-  "h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
+  "h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary";
 
 export default function AuditLogsPage() {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
@@ -53,15 +53,15 @@ export default function AuditLogsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Audit Logs</h1>
-        <p className="text-slate-500">
+        <h1 className="text-2xl font-bold text-ink">Audit Logs</h1>
+        <p className="text-muted">
           Append-only record of security-relevant and administrative actions.
         </p>
       </div>
 
-      <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 rounded-lg border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="space-y-1">
-          <span className="text-xs font-medium text-slate-500">Entity</span>
+          <span className="text-xs font-medium text-muted">Entity</span>
           <select
             className={inputClass}
             value={entityType}
@@ -79,7 +79,7 @@ export default function AuditLogsPage() {
           </select>
         </label>
         <label className="space-y-1">
-          <span className="text-xs font-medium text-slate-500">Action contains</span>
+          <span className="text-xs font-medium text-muted">Action contains</span>
           <input
             className={inputClass}
             placeholder="e.g. /tasks/:id"
@@ -91,7 +91,7 @@ export default function AuditLogsPage() {
           />
         </label>
         <label className="space-y-1">
-          <span className="text-xs font-medium text-slate-500">From</span>
+          <span className="text-xs font-medium text-muted">From</span>
           <input
             type="date"
             className={inputClass}
@@ -103,7 +103,7 @@ export default function AuditLogsPage() {
           />
         </label>
         <label className="space-y-1">
-          <span className="text-xs font-medium text-slate-500">To</span>
+          <span className="text-xs font-medium text-muted">To</span>
           <input
             type="date"
             className={inputClass}
@@ -126,28 +126,28 @@ export default function AuditLogsPage() {
               {Array.from({ length: 5 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-12 animate-pulse rounded border border-slate-100 bg-slate-50"
+                  className="h-12 animate-pulse rounded border border-line bg-subtle"
                 />
               ))}
             </div>
           ) : error ? (
             <div className="py-10 text-center">
-              <AlertCircle className="mx-auto mb-2 h-8 w-8 text-red-500" />
-              <p className="text-sm text-slate-600">{error}</p>
+              <AlertCircle className="mx-auto mb-2 h-8 w-8 text-danger" />
+              <p className="text-sm text-ink-soft">{error}</p>
               <Button variant="outline" size="sm" className="mt-3" onClick={() => void load()}>
                 Retry
               </Button>
             </div>
           ) : logs.length === 0 ? (
             <div className="py-14 text-center">
-              <ScrollText className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-              <p className="text-sm text-slate-400">No audit records match.</p>
+              <ScrollText className="mx-auto mb-3 h-10 w-10 text-muted" />
+              <p className="text-sm text-muted">No audit records match.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-400">
+                  <tr className="border-b border-line text-left text-xs uppercase text-muted">
                     <th className="px-3 py-2">Time</th>
                     <th className="px-3 py-2">Actor</th>
                     <th className="px-3 py-2">Action</th>
@@ -165,33 +165,33 @@ export default function AuditLogsPage() {
                             current === log.id ? null : log.id,
                           )
                         }
-                        className="cursor-pointer border-b border-slate-100 hover:bg-slate-50"
+                        className="cursor-pointer border-b border-line hover:bg-subtle"
                       >
-                        <td className="whitespace-nowrap px-3 py-2 text-xs text-slate-500">
+                        <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">
                           {new Date(log.createdAt).toLocaleString()}
                         </td>
                         <td className="px-3 py-2">
                           {log.actor?.email ?? "system"}
                         </td>
-                        <td className="px-3 py-2 font-mono text-xs text-slate-700">
+                        <td className="px-3 py-2 font-mono text-xs text-ink-soft">
                           {log.action}
                         </td>
                         <td className="px-3 py-2">
                           <Badge variant="outline">{log.entityType}</Badge>
                           {log.entityId ? (
-                            <span className="ml-2 text-xs text-slate-400">
+                            <span className="ml-2 text-xs text-muted">
                               {log.entityId.slice(0, 8)}…
                             </span>
                           ) : null}
                         </td>
-                        <td className="px-3 py-2 text-xs text-slate-500">
+                        <td className="px-3 py-2 text-xs text-muted">
                           {log.ipAddress ?? "—"}
                         </td>
                       </tr>
                       {expanded === log.id ? (
-                        <tr key={`${log.id}-details`} className="bg-slate-50">
+                        <tr key={`${log.id}-details`} className="bg-subtle">
                           <td colSpan={5} className="px-3 py-3">
-                            <pre className="max-h-64 overflow-auto rounded bg-slate-900 p-3 text-xs text-slate-100">
+                            <pre className="max-h-64 overflow-auto rounded bg-subtle p-3 text-xs text-ink">
 {JSON.stringify(
   { before: log.before, after: log.after, userAgent: log.userAgent },
   null,
@@ -209,7 +209,7 @@ export default function AuditLogsPage() {
           )}
 
           <div className="mt-4 flex items-center justify-between">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted">
               Page {page} of {totalPages}
             </p>
             <div className="flex gap-2">

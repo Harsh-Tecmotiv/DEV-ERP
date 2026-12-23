@@ -25,7 +25,7 @@ export default function ChangePasswordPage() {
   };
 
   const field = (label: string, value: string, set: (v: string) => void, auto: string) => (
-    <label className="block text-sm font-medium text-slate-700">
+    <label className="block text-sm font-medium text-ink-soft">
       {label}
       <input
         type="password"
@@ -34,7 +34,7 @@ export default function ChangePasswordPage() {
         autoComplete={auto}
         value={value}
         onChange={(e) => set(e.target.value)}
-        className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+        className="mt-1 h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink"
       />
     </label>
   );

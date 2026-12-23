@@ -20,11 +20,11 @@ export function CalendarWeek({ anchor, entries, onSelect }: CalendarWeekProps) {
         return (
           <div
             key={day.toDateString()}
-            className="flex min-h-[8rem] flex-col rounded-lg border border-slate-200 bg-white p-2"
+            className="flex min-h-[8rem] flex-col rounded-lg border border-line bg-surface p-2"
           >
             <div
-              className={`mb-2 flex items-baseline justify-between border-b border-slate-100 pb-1 ${
-                isSameDay(day, today) ? "text-primary-600" : "text-slate-600"
+              className={`mb-2 flex items-baseline justify-between border-b border-line pb-1 ${
+                isSameDay(day, today) ? "text-primary" : "text-ink-soft"
               }`}
             >
               <span className="text-xs font-semibold uppercase tracking-wide">
@@ -34,7 +34,7 @@ export function CalendarWeek({ anchor, entries, onSelect }: CalendarWeekProps) {
             </div>
             <div className="space-y-1">
               {dayEntries.length === 0 ? (
-                <p className="py-2 text-center text-[11px] text-slate-300">—</p>
+                <p className="py-2 text-center text-[11px] text-muted">—</p>
               ) : (
                 dayEntries.map((entry) => (
                   <CalendarEntryPill

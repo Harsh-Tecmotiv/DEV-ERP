@@ -175,7 +175,7 @@ export default function UserManagementPage() {
           <CardTitle>Access Denied</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-slate-500">Only Administrators can access user management.</p>
+          <p className="text-muted">Only Administrators can access user management.</p>
         </CardContent>
       </Card>
     );
@@ -185,8 +185,8 @@ export default function UserManagementPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">User Management</h1>
-          <p className="text-slate-500">
+          <h1 className="text-2xl font-bold text-ink">User Management</h1>
+          <p className="text-muted">
             Manage employees, Sub-Admins, and their reporting relationships.
           </p>
         </div>
@@ -196,18 +196,18 @@ export default function UserManagementPage() {
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-lg bg-danger-soft p-4 text-sm text-danger">
           {error}
         </div>
       )}
 
       {createdCredentials ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-xl border border-success/30 bg-success-soft p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-0.5 text-sm">
-            <p className="font-semibold text-emerald-900">
+            <p className="font-semibold text-success">
               Sign-in details for {createdCredentials.email}
             </p>
-            <p className="font-mono text-xs text-emerald-800">
+            <p className="font-mono text-xs text-success">
               Temporary password: {createdCredentials.password}
             </p>
           </div>
@@ -222,7 +222,7 @@ export default function UserManagementPage() {
             >
               {copiedPassword ? (
                 <>
-                  <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" /> Copied
+                  <Check className="mr-1.5 h-3.5 w-3.5 text-success" /> Copied
                 </>
               ) : (
                 <>
@@ -234,7 +234,7 @@ export default function UserManagementPage() {
               type="button"
               aria-label="Dismiss credentials"
               onClick={() => setCreatedCredentials(null)}
-              className="rounded p-1 text-emerald-700 hover:bg-emerald-100"
+              className="rounded p-1 text-success hover:bg-success-soft"
             >
               <X className="h-4 w-4" />
             </button>
@@ -246,18 +246,18 @@ export default function UserManagementPage() {
         <CardHeader>
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="relative w-full md:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search users&hellip;"
-                className="flex h-10 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="flex h-10 w-full rounded-lg border border-line-strong bg-surface pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="">All roles</option>
               <option value="ADMIN">Admin</option>
@@ -267,7 +267,7 @@ export default function UserManagementPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="">All statuses</option>
               <option value="active">Active</option>
@@ -279,22 +279,22 @@ export default function UserManagementPage() {
           {/* Mobile card list */}
           <div className="space-y-3 md:hidden">
             {loading ? (
-              <p className="py-6 text-center text-sm text-slate-400">Loading users...</p>
+              <p className="py-6 text-center text-sm text-muted">Loading users...</p>
             ) : items.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-400">No users found</p>
+              <p className="py-6 text-center text-sm text-muted">No users found</p>
             ) : (
               items.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5"
+                  className="rounded-lg border border-line bg-surface p-3.5 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">
+                      <p className="truncate text-sm font-medium text-ink">
                         {item.email}
                       </p>
                       {item.employeeProfile?.department ? (
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-muted">
                           {item.employeeProfile.department}
                         </p>
                       ) : null}
@@ -363,7 +363,7 @@ export default function UserManagementPage() {
                 ) : (
                   items.map((item) => (
                     <TableRow key={item.id}>
-                      <TableCell className="font-medium text-slate-900">{item.email}</TableCell>
+                      <TableCell className="font-medium text-ink">{item.email}</TableCell>
                       <TableCell>
                         <Badge variant="outline">
                           {item.role.charAt(0).toUpperCase() + item.role.slice(1).toLowerCase()}
@@ -413,11 +413,11 @@ export default function UserManagementPage() {
 
       {/* Create / Edit user modal */}
       <div
-        className={`fixed inset-0 z-50 bg-black/40 backdrop-blur-sm ${openModal ? "block" : "hidden"}`}
+        className={`fixed inset-0 z-50 bg-scrim/40 backdrop-blur-sm ${openModal ? "block" : "hidden"}`}
         onClick={() => !saving && setOpenModal(false)}
       >
         <div
-          className="fixed left-[50%] top-[50%] z-50 max-h-[90vh] w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-xl sm:w-full sm:p-6"
+          className="fixed left-[50%] top-[50%] z-50 max-h-[90vh] w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-line bg-surface p-5 shadow-xl sm:w-full sm:p-6"
           onClick={(e) => e.stopPropagation()}
         >
           <form onSubmit={handleSaveUser} className="space-y-4">
@@ -426,12 +426,12 @@ export default function UserManagementPage() {
             </CardHeader>
             <CardContent className="space-y-4 p-0">
               {modalError ? (
-                <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">
+                <div className="rounded-lg bg-danger-soft p-3 text-xs text-danger">
                   {modalError}
                 </div>
               ) : null}
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Email
                 </label>
                 <input
@@ -441,11 +441,11 @@ export default function UserManagementPage() {
                   value={formEmail}
                   onChange={(e) => setFormEmail(e.target.value)}
                   placeholder="name@company.com"
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-100"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm disabled:bg-subtle"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Role
                 </label>
                 <select
@@ -453,14 +453,14 @@ export default function UserManagementPage() {
                   onChange={(e) =>
                     setFormRole(e.target.value as "SUB_ADMIN" | "EMPLOYEE")
                   }
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                 >
                   <option value="EMPLOYEE">Employee</option>
                   <option value="SUB_ADMIN">Sub-Admin</option>
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Department (optional)
                 </label>
                 <input
@@ -468,17 +468,17 @@ export default function UserManagementPage() {
                   value={formDepartment}
                   onChange={(e) => setFormDepartment(e.target.value)}
                   placeholder="Engineering"
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Reporting Manager
                 </label>
                 <select
                   value={formManagerId}
                   onChange={(e) => setFormManagerId(e.target.value)}
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
                 >
                   <option value="">Default (Direct to Admin)</option>
                   {managers.map((m) => (

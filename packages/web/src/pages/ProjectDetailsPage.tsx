@@ -233,16 +233,16 @@ export default function ProjectDetailsPage() {
   };
 
   if (loading) {
-    return <div className="h-48 animate-pulse rounded-2xl bg-white p-6" />;
+    return <div className="h-48 animate-pulse rounded-2xl bg-surface p-6" />;
   }
 
   if (error || !project) {
     return (
       <div className="space-y-3">
-        <Link to="/projects" className="inline-flex items-center gap-1 text-sm text-primary-600">
+        <Link to="/projects" className="inline-flex items-center gap-1 text-sm text-primary">
           <ArrowLeft className="h-4 w-4" /> Back to Projects
         </Link>
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-2xl border border-danger/30 bg-danger-soft p-4 text-sm text-danger">
           {error || "Project not found"}
         </div>
       </div>
@@ -259,12 +259,12 @@ export default function ProjectDetailsPage() {
         <div>
           <Link
             to="/projects"
-            className="inline-flex items-center gap-1 text-xs font-medium text-ink-500 hover:text-ink"
+            className="inline-flex items-center gap-1 text-xs font-medium text-ink-soft hover:text-ink"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Projects
           </Link>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-ink-400">
+            <span className="font-mono text-xs text-muted">
               {project.projectIdentifier}
             </span>
             <h1 className="font-display text-xl font-bold text-ink sm:text-2xl">
@@ -272,7 +272,7 @@ export default function ProjectDetailsPage() {
             </h1>
           </div>
           {project.description ? (
-            <p className="mt-1 text-sm text-ink-500">{project.description}</p>
+            <p className="mt-1 text-sm text-ink-soft">{project.description}</p>
           ) : null}
         </div>
 
@@ -281,7 +281,7 @@ export default function ProjectDetailsPage() {
             <select
               value={project.status}
               onChange={(e) => handleStatusChange(e.target.value)}
-              className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-ink"
+              className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium text-ink"
               aria-label="Project status"
             >
               <option value="PLANNING">Planning</option>
@@ -293,14 +293,14 @@ export default function ProjectDetailsPage() {
             <button
               type="button"
               onClick={() => setEditOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:bg-subtle"
             >
               Edit
             </button>
             <button
               type="button"
               onClick={() => setTaskModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-primary-hover"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Task
@@ -308,7 +308,7 @@ export default function ProjectDetailsPage() {
             <button
               type="button"
               onClick={() => setConfirmDeleteOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs font-semibold text-danger hover:bg-danger-soft"
               title="Delete empty project"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -319,22 +319,22 @@ export default function ProjectDetailsPage() {
       </div>
 
       {/* Progress + timeline card */}
-      <div className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-3">
+      <div className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-3">
         <div className="sm:col-span-2">
           <div className="mb-1.5 flex items-center justify-between text-xs">
-            <span className="font-medium text-ink-600">
+            <span className="font-medium text-ink-soft">
               Project Progress ({project.stats?.completedTasks ?? 0}/{project.stats?.totalTasks ?? 0} tasks completed)
             </span>
             <span className="font-bold text-ink">{progress}%</span>
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-subtle">
             <div
-              className="h-full rounded-full bg-primary-600 transition-all"
+              className="h-full rounded-full bg-primary transition-all"
               style={{ width: `${progress}%` }}
             />
           </div>
         </div>
-        <div className="flex flex-col justify-center gap-1 border-t border-line pt-3 text-xs text-ink-500 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
+        <div className="flex flex-col justify-center gap-1 border-t border-line pt-3 text-xs text-ink-soft sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
           <span className="inline-flex items-center gap-1.5">
             <Users className="h-3.5 w-3.5" />
             Owner: <strong className="text-ink">{project.owner?.email}</strong>
@@ -358,7 +358,7 @@ export default function ProjectDetailsPage() {
         </div>
 
         {tasks.length === 0 ? (
-          <div className="rounded-2xl border border-line bg-white p-6 text-center text-sm text-ink-500">
+          <div className="rounded-2xl border border-line bg-surface p-6 text-center text-sm text-ink-soft">
             No tasks in this project yet.
           </div>
         ) : (
@@ -373,25 +373,25 @@ export default function ProjectDetailsPage() {
                 <Link
                   key={t.id}
                   to={`/tasks/${t.id}`}
-                  className="rounded-2xl border border-line bg-white p-4 shadow-xs transition hover:border-primary-300"
+                  className="rounded-2xl border border-line bg-surface p-4 shadow-xs transition hover:border-primary/30"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-ink-400">
+                    <span className="font-mono text-[11px] text-muted">
                       {t.taskIdentifier}
                     </span>
                     <div className="flex items-center gap-1.5">
                       {canManage && t.difficultyGrade ? (
-                        <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-semibold text-purple-700">
+                        <span className="rounded-full bg-info-soft px-2 py-0.5 text-[10px] font-semibold text-info">
                           Grade {t.difficultyGrade}
                         </span>
                       ) : null}
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-ink-700">
+                      <span className="rounded-full bg-subtle px-2 py-0.5 text-[10px] font-semibold text-ink-soft">
                         {t.status}
                       </span>
                     </div>
                   </div>
                   <p className="mt-1.5 font-semibold text-ink">{t.title}</p>
-                  <div className="mt-2 flex items-center justify-between text-xs text-ink-500">
+                  <div className="mt-2 flex items-center justify-between text-xs text-ink-soft">
                     <span>{t.assignee?.email}</span>
                     {t.dueDate ? (
                       <span>Due {formatDate(t.dueDate)}</span>
@@ -399,13 +399,13 @@ export default function ProjectDetailsPage() {
                   </div>
                   {subPct !== null ? (
                     <div className="mt-2.5">
-                      <div className="mb-1 flex justify-between text-[11px] text-ink-500">
+                      <div className="mb-1 flex justify-between text-[11px] text-ink-soft">
                         <span>Subtasks ({subDone}/{subCount})</span>
                         <span>{subPct}%</span>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle">
                         <div
-                          className="h-full rounded-full bg-emerald-500"
+                          className="h-full rounded-full bg-success"
                           style={{ width: `${subPct}%` }}
                         />
                       </div>
@@ -419,7 +419,7 @@ export default function ProjectDetailsPage() {
       </div>
 
       {/* Members section */}
-      <div className="rounded-2xl border border-line bg-white p-4">
+      <div className="rounded-2xl border border-line bg-surface p-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-ink">
             Project Members ({members.length})
@@ -428,7 +428,7 @@ export default function ProjectDetailsPage() {
             <button
               type="button"
               onClick={() => setMemberModalOpen(true)}
-              className="inline-flex items-center gap-1 rounded-xl border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-slate-50"
+              className="inline-flex items-center gap-1 rounded-xl border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle"
             >
               <UserPlus className="h-3.5 w-3.5" />
               Add Member
@@ -439,16 +439,16 @@ export default function ProjectDetailsPage() {
           {members.map((m) => (
             <div
               key={m.id}
-              className="inline-flex items-center gap-2 rounded-full border border-line bg-slate-50 px-3 py-1 text-xs"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-subtle px-3 py-1 text-xs"
             >
               <span className="font-medium text-ink">{m.user.email}</span>
-              <span className="text-[10px] text-ink-400">{m.role}</span>
+              <span className="text-[10px] text-muted">{m.role}</span>
               {canManage && m.userId !== project.ownerId ? (
                 <button
                   type="button"
                   onClick={() => void handleRemoveMember(m.userId, m.user.email)}
                   aria-label={`Remove ${m.user.email}`}
-                  className="rounded-full px-1 text-ink-400 hover:text-red-600"
+                  className="rounded-full px-1 text-muted hover:text-danger"
                 >
                   ✕
                 </button>
@@ -458,7 +458,7 @@ export default function ProjectDetailsPage() {
         </div>
       </div>
 
-      {memberError ? <p className="text-sm text-red-600">{memberError}</p> : null}
+      {memberError ? <p className="text-sm text-danger">{memberError}</p> : null}
 
       {editOpen ? (
         <EditProjectModal project={project} onClose={() => setEditOpen(false)} onSaved={loadProject} />
@@ -467,34 +467,34 @@ export default function ProjectDetailsPage() {
       {/* Add Task Modal */}
       {taskModalOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-scrim/50 backdrop-blur-sm sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleTaskFormSubmit}
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-2xl sm:rounded-2xl"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-ink">Create Task in {project.name}</h2>
               <button
                 type="button"
                 onClick={() => setTaskModalOpen(false)}
-                className="rounded-lg p-1.5 text-ink-400 hover:bg-slate-100"
+                className="rounded-lg p-1.5 text-muted hover:bg-subtle"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {taskFormError ? (
-              <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">
+              <div className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">
                 {taskFormError}
               </div>
             ) : null}
 
             <div className="mt-4 space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-medium text-ink-600">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Task Title *
                 </label>
                 <input
@@ -507,7 +507,7 @@ export default function ProjectDetailsPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-ink-600">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Description
                 </label>
                 <textarea
@@ -520,13 +520,13 @@ export default function ProjectDetailsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-ink-600">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Priority
                   </label>
                   <select
                     value={taskPriority}
                     onChange={(e) => setTaskPriority(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
                   >
                     <option value="LOW">Low</option>
                     <option value="MEDIUM">Medium</option>
@@ -536,13 +536,13 @@ export default function ProjectDetailsPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-ink-600">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Difficulty Grade (Managers Only)
                   </label>
                   <select
                     value={difficultyGrade}
                     onChange={(e) => setDifficultyGrade(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
                   >
                     {GRADE_OPTIONS.map((g) => (
                       <option key={g.value} value={g.value}>
@@ -555,14 +555,14 @@ export default function ProjectDetailsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-ink-600">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Assignee *
                   </label>
                   <select
                     required
                     value={assigneeId}
                     onChange={(e) => setAssigneeId(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
                   >
                     <option value="">Select employee...</option>
                     {teamUsers.map((u) => (
@@ -574,7 +574,7 @@ export default function ProjectDetailsPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-ink-600">
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">
                     Due Date
                   </label>
                   <input
@@ -590,10 +590,10 @@ export default function ProjectDetailsPage() {
                 <div
                   className={`rounded-xl border p-3 text-xs ${
                     assessment.projectedLevel === "OVERLOADED"
-                      ? "border-red-200 bg-red-50 text-red-700"
+                      ? "border-danger/30 bg-danger-soft text-danger"
                       : assessment.projectedLevel === "HIGH"
-                        ? "border-amber-200 bg-amber-50 text-amber-700"
-                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        ? "border-warning/30 bg-warning-soft text-warning"
+                        : "border-success/30 bg-success-soft text-success"
                   }`}
                 >
                   <div className="flex items-center justify-between font-semibold">
@@ -613,14 +613,14 @@ export default function ProjectDetailsPage() {
               <button
                 type="button"
                 onClick={() => setTaskModalOpen(false)}
-                className="rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-ink-600"
+                className="rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-ink-soft"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingTask}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-primary-hover disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 {savingTask ? "Creating..." : "Create Task"}
@@ -633,20 +633,20 @@ export default function ProjectDetailsPage() {
       {/* Add Member Modal */}
       {memberModalOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-scrim/50 backdrop-blur-sm sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleAddMember}
-            className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl"
+            className="w-full max-w-md rounded-t-2xl bg-surface p-5 shadow-2xl sm:rounded-2xl"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-ink">Add Project Member</h2>
               <button
                 type="button"
                 onClick={() => setMemberModalOpen(false)}
-                className="rounded-lg p-1.5 text-ink-400"
+                className="rounded-lg p-1.5 text-muted"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -655,7 +655,7 @@ export default function ProjectDetailsPage() {
               required
               value={newMemberId}
               onChange={(e) => setNewMemberId(e.target.value)}
-              className="mt-4 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm"
+              className="mt-4 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
             >
               <option value="">Select user...</option>
               {teamUsers.map((u) => (
@@ -674,7 +674,7 @@ export default function ProjectDetailsPage() {
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white"
+                className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-accent"
               >
                 Add
               </button>
@@ -701,13 +701,13 @@ export default function ProjectDetailsPage() {
 
       {confirmDeleteOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-scrim/50 backdrop-blur-sm sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl">
+          <div className="w-full max-w-sm rounded-t-2xl bg-surface p-5 shadow-2xl sm:rounded-2xl">
             <h3 className="text-base font-semibold text-ink">Delete Project?</h3>
-            <p className="mt-1.5 text-xs text-ink-500">
+            <p className="mt-1.5 text-xs text-ink-soft">
               {tasks.length > 0
                 ? `This project still has ${tasks.length} task(s). Archive it instead or remove its tasks before deleting.`
                 : `This will permanently delete "${project.name}". This cannot be undone.`}
@@ -725,7 +725,7 @@ export default function ProjectDetailsPage() {
                 type="button"
                 disabled={deletingProject || tasks.length > 0}
                 onClick={() => void handleDeleteProject()}
-                className="rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                className="rounded-xl bg-danger px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-danger/90 disabled:opacity-50"
               >
                 {deletingProject ? "Deleting..." : "Delete Project"}
               </button>

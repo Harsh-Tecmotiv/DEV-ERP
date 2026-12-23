@@ -9,20 +9,20 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary-600 text-white shadow-sm hover:bg-primary-700 active:translate-y-px",
-        ink: "bg-ink text-white hover:bg-ink-700 active:translate-y-px",
+          "bg-primary text-on-accent shadow-sm hover:bg-primary-hover active:translate-y-px",
+        ink: "bg-ink text-on-accent hover:bg-ink/90 active:translate-y-px",
         destructive:
-          "bg-danger text-white hover:bg-danger/90 active:translate-y-px",
+          "bg-danger text-on-accent hover:bg-danger/90 active:translate-y-px",
         outline:
-          "border border-line bg-white text-ink hover:border-ink-300 hover:bg-paper",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/70",
-        ghost: "text-ink-600 hover:bg-ink/5 hover:text-ink",
-        link: "text-primary-600 underline-offset-4 hover:underline",
+          "border border-line bg-surface text-ink hover:border-line-strong hover:bg-paper",
+        secondary: "bg-subtle text-ink hover:bg-sunken",
+        ghost: "text-ink-soft hover:bg-ink/5 hover:text-ink",
+        link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
         default: "h-10 px-4",

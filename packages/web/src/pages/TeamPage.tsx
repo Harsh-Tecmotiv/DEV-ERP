@@ -41,8 +41,8 @@ export default function TeamPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Team</h1>
-        <p className="text-slate-500">
+        <h1 className="text-2xl font-bold text-ink">Team</h1>
+        <p className="text-muted">
           People you can see, based on your role.
         </p>
       </div>
@@ -52,18 +52,18 @@ export default function TeamPage() {
           <CardTitle className="text-base">{users.length} member(s)</CardTitle>
           <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search email"
-                className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 sm:w-56"
+                className="h-9 w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary sm:w-56"
               />
             </div>
             <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="">All roles</option>
               <option value="ADMIN">Admin</option>
@@ -78,28 +78,28 @@ export default function TeamPage() {
               {Array.from({ length: 5 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-12 animate-pulse rounded border border-slate-100 bg-slate-50"
+                  className="h-12 animate-pulse rounded border border-line bg-subtle"
                 />
               ))}
             </div>
           ) : error ? (
             <div className="py-10 text-center">
-              <AlertCircle className="mx-auto mb-2 h-8 w-8 text-red-500" />
-              <p className="text-sm text-slate-600">{error}</p>
+              <AlertCircle className="mx-auto mb-2 h-8 w-8 text-danger" />
+              <p className="text-sm text-ink-soft">{error}</p>
               <Button variant="outline" size="sm" className="mt-3" onClick={() => void load()}>
                 Retry
               </Button>
             </div>
           ) : users.length === 0 ? (
             <div className="py-14 text-center">
-              <Users className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-              <p className="text-sm text-slate-400">No people found.</p>
+              <Users className="mx-auto mb-3 h-10 w-10 text-muted" />
+              <p className="text-sm text-muted">No people found.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-400">
+                  <tr className="border-b border-line text-left text-xs uppercase text-muted">
                     <th className="px-3 py-2">Email</th>
                     <th className="px-3 py-2">Role</th>
                     <th className="px-3 py-2">Status</th>
@@ -109,9 +109,9 @@ export default function TeamPage() {
                   {users.map((member) => (
                     <tr
                       key={member.id}
-                      className="border-b border-slate-100 hover:bg-slate-50"
+                      className="border-b border-line hover:bg-subtle"
                     >
-                      <td className="px-3 py-2 font-medium text-slate-800">
+                      <td className="px-3 py-2 font-medium text-ink">
                         {member.email}
                       </td>
                       <td className="px-3 py-2">{roleBadge(member.role)}</td>

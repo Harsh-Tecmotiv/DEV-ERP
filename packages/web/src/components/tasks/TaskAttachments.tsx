@@ -60,9 +60,9 @@ export function TaskAttachments({
 
   return (
     <div>
-      <p className="text-xs uppercase tracking-wide text-slate-400">Attachments</p>
+      <p className="text-xs uppercase tracking-wide text-muted">Attachments</p>
       {attachments.length === 0 ? (
-        <p className="mt-1 text-sm text-slate-400">No files yet</p>
+        <p className="mt-1 text-sm text-muted">No files yet</p>
       ) : (
         <ul className="mt-1 space-y-1">
           {attachments.map((a) => (
@@ -70,11 +70,11 @@ export function TaskAttachments({
               <a
                 href={tasksApi.attachmentUrl(a.id)}
                 download={a.fileName}
-                className="break-all font-medium text-primary-600 hover:underline"
+                className="break-all font-medium text-primary hover:underline"
               >
                 {a.fileName}
               </a>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-muted">
                 {size(a.fileSize)} · {a.uploadedBy?.email}
               </span>
               {isAdmin || a.uploadedById === userId ? (
@@ -96,12 +96,12 @@ export function TaskAttachments({
         </ul>
       )}
       {canUpload ? (
-        <label className="mt-2 block text-xs text-slate-500">
+        <label className="mt-2 block text-xs text-muted">
           {busy ? "Working…" : "Add a file (up to 5 MB)"}
           <input type="file" disabled={busy} onChange={upload} className="mt-1 block w-full text-sm" />
         </label>
       ) : null}
-      {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : null}
+      {error ? <p className="mt-1 text-xs text-danger">{error}</p> : null}
     </div>
   );
 }

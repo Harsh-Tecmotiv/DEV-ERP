@@ -26,7 +26,7 @@ const AuditLogsPage = lazy(() => import("@/pages/AuditLogsPage"));
 
 function App() {
   return (
-    <Suspense fallback={<p className="p-8 text-center text-sm text-slate-500">Loading…</p>}>
+    <Suspense fallback={<p className="p-8 text-center text-sm text-muted">Loading…</p>}>
     <Routes>
         {/* Public routes */}
         <Route path="/login" element={<LoginPage />} />

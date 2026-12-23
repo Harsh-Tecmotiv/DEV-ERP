@@ -144,8 +144,8 @@ export default function CalendarPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Calendar</h1>
-          <p className="text-slate-500">
+          <h1 className="text-2xl font-bold text-ink">Calendar</h1>
+          <p className="text-muted">
             {role === "EMPLOYEE"
               ? "Your tasks, deadlines, and work plans."
               : role === "SUB_ADMIN"
@@ -157,7 +157,7 @@ export default function CalendarPage() {
           <Button size="sm" onClick={() => openNewEvent(anchor)}>
             <Plus className="mr-1.5 h-4 w-4" /> New Event
           </Button>
-          <div className="flex rounded-lg border border-slate-200 bg-white p-1">
+          <div className="flex rounded-lg border border-line bg-surface p-1">
             {VIEWS.map((option) => (
               <button
                 key={option.value}
@@ -165,8 +165,8 @@ export default function CalendarPage() {
                 onClick={() => setView(option.value)}
                 className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
                   view === option.value
-                    ? "bg-primary-600 text-white"
-                    : "text-slate-500 hover:bg-slate-100"
+                    ? "bg-primary text-on-accent"
+                    : "text-muted hover:bg-subtle"
                 }`}
               >
                 {option.label}
@@ -198,7 +198,7 @@ export default function CalendarPage() {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <h2 className="text-lg font-semibold text-slate-800">
+        <h2 className="text-lg font-semibold text-ink">
           {rangeLabel(view, anchor)}
         </h2>
       </div>
@@ -207,10 +207,10 @@ export default function CalendarPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Card>
             <CardContent className="flex items-center gap-3 p-4">
-              <CalendarDays className="h-5 w-5 text-primary-600" />
+              <CalendarDays className="h-5 w-5 text-primary" />
               <div>
-                <p className="text-xs text-slate-400">Tasks in view</p>
-                <p className="text-lg font-bold text-slate-800">
+                <p className="text-xs text-muted">Tasks in view</p>
+                <p className="text-lg font-bold text-ink">
                   {summary.totalTasks}
                 </p>
               </div>
@@ -218,10 +218,10 @@ export default function CalendarPage() {
           </Card>
           <Card>
             <CardContent className="flex items-center gap-3 p-4">
-              <CheckCircle2 className="h-5 w-5 text-green-600" />
+              <CheckCircle2 className="h-5 w-5 text-success" />
               <div>
-                <p className="text-xs text-slate-400">Completed</p>
-                <p className="text-lg font-bold text-slate-800">
+                <p className="text-xs text-muted">Completed</p>
+                <p className="text-lg font-bold text-ink">
                   {summary.completed}
                 </p>
               </div>
@@ -229,10 +229,10 @@ export default function CalendarPage() {
           </Card>
           <Card>
             <CardContent className="flex items-center gap-3 p-4">
-              <AlertCircle className="h-5 w-5 text-red-500" />
+              <AlertCircle className="h-5 w-5 text-danger" />
               <div>
-                <p className="text-xs text-slate-400">Overdue</p>
-                <p className="text-lg font-bold text-slate-800">
+                <p className="text-xs text-muted">Overdue</p>
+                <p className="text-lg font-bold text-ink">
                   {summary.overdue}
                 </p>
               </div>
@@ -240,10 +240,10 @@ export default function CalendarPage() {
           </Card>
           <Card>
             <CardContent className="flex items-center gap-3 p-4">
-              <Clock className="h-5 w-5 text-amber-500" />
+              <Clock className="h-5 w-5 text-warning" />
               <div>
-                <p className="text-xs text-slate-400">Due today</p>
-                <p className="text-lg font-bold text-slate-800">
+                <p className="text-xs text-muted">Due today</p>
+                <p className="text-lg font-bold text-ink">
                   {summary.dueToday}
                 </p>
               </div>
@@ -259,14 +259,14 @@ export default function CalendarPage() {
               {Array.from({ length: 6 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-16 animate-pulse rounded-lg border border-slate-100 bg-slate-50"
+                  className="h-16 animate-pulse rounded-lg border border-line bg-subtle"
                 />
               ))}
             </div>
           ) : error ? (
-            <div className="rounded-lg border border-red-100 bg-red-50/50 py-12 text-center">
-              <AlertCircle className="mx-auto mb-2 h-8 w-8 text-red-500" />
-              <p className="text-sm text-slate-600">{error}</p>
+            <div className="rounded-lg border border-danger/30 bg-danger-soft py-12 text-center">
+              <AlertCircle className="mx-auto mb-2 h-8 w-8 text-danger" />
+              <p className="text-sm text-ink-soft">{error}</p>
               <Button
                 variant="outline"
                 size="sm"

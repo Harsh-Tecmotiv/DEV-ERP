@@ -29,13 +29,13 @@ export function CalendarMonth({
   const today = new Date();
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-      <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
+    <div className="overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="grid grid-cols-7 border-b border-line bg-subtle">
         {WEEKDAYS.map((day, idx) => (
           <div
             key={day}
             className={`px-1 py-2 text-center text-[11px] font-semibold uppercase tracking-wide sm:px-2 sm:text-xs ${
-              idx >= 5 ? "bg-slate-100/70 text-slate-500" : "text-slate-400"
+              idx >= 5 ? "bg-subtle/70 text-muted" : "text-muted"
             }`}
           >
             <span className="sm:hidden">{day.charAt(0)}</span>
@@ -52,12 +52,12 @@ export function CalendarMonth({
             <div
               key={toDateKey(day)}
               onClick={() => onAddEvent?.(day)}
-              className={`group min-h-[4.5rem] cursor-pointer border-b border-r border-slate-100 p-1 transition-colors hover:bg-primary-50/20 sm:min-h-[6.5rem] sm:p-1.5 md:min-h-[7rem] ${
+              className={`group min-h-[4.5rem] cursor-pointer border-b border-r border-line p-1 transition-colors hover:bg-primary-soft/20 sm:min-h-[6.5rem] sm:p-1.5 md:min-h-[7rem] ${
                 outside
-                  ? "bg-slate-50/70"
+                  ? "bg-subtle/70"
                   : isWeekend
-                    ? "bg-slate-50/80"
-                    : "bg-white"
+                    ? "bg-subtle/80"
+                    : "bg-surface"
               }`}
             >
               <div className="mb-1 flex items-center justify-between">
@@ -70,22 +70,22 @@ export function CalendarMonth({
                   title="Open day view"
                   className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold sm:text-xs ${
                     isSameDay(day, today)
-                      ? "bg-primary-600 text-white"
+                      ? "bg-primary text-on-accent"
                       : outside
-                        ? "text-slate-300 hover:bg-slate-100"
+                        ? "text-muted hover:bg-subtle"
                         : isWeekend
-                          ? "text-slate-500 hover:bg-slate-200/70"
-                          : "text-slate-600 hover:bg-slate-100"
+                          ? "text-muted hover:bg-sunken/70"
+                          : "text-ink-soft hover:bg-subtle"
                   }`}
                 >
                   {day.getDate()}
                 </button>
                 {dayEntries.length > MAX_PER_CELL ? (
-                  <span className="text-[10px] font-medium text-slate-400">
+                  <span className="text-[10px] font-medium text-muted">
                     {dayEntries.length}
                   </span>
                 ) : onAddEvent ? (
-                  <span className="text-[11px] font-medium text-slate-300 opacity-0 transition-opacity group-hover:opacity-100">
+                  <span className="text-[11px] font-medium text-muted opacity-0 transition-opacity group-hover:opacity-100">
                     +
                   </span>
                 ) : null}
@@ -106,7 +106,7 @@ export function CalendarMonth({
                       e.stopPropagation();
                       onSelectDay(day);
                     }}
-                    className="w-full rounded px-1 py-0.5 text-left text-[10px] font-medium text-slate-500 hover:bg-slate-100 sm:hidden"
+                    className="w-full rounded px-1 py-0.5 text-left text-[10px] font-medium text-muted hover:bg-subtle sm:hidden"
                   >
                     +{dayEntries.length - 2}
                   </button>
@@ -118,7 +118,7 @@ export function CalendarMonth({
                       e.stopPropagation();
                       onSelectDay(day);
                     }}
-                    className="hidden w-full rounded px-1.5 py-0.5 text-left text-[11px] font-medium text-slate-500 hover:bg-slate-100 sm:block"
+                    className="hidden w-full rounded px-1.5 py-0.5 text-left text-[11px] font-medium text-muted hover:bg-subtle sm:block"
                   >
                     +{dayEntries.length - MAX_PER_CELL} more
                   </button>

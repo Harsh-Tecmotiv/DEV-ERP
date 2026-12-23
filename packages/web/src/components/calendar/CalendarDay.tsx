@@ -12,21 +12,21 @@ export function CalendarDay({ anchor, entries, onSelect }: CalendarDayProps) {
   const dayEntries = entries.filter((e) => entryOccursOn(e, anchor));
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white">
-      <div className="border-b border-slate-100 px-4 py-3">
-        <h3 className="text-sm font-semibold text-slate-800">
+    <div className="rounded-lg border border-line bg-surface">
+      <div className="border-b border-line px-4 py-3">
+        <h3 className="text-sm font-semibold text-ink">
           {formatFullDate(anchor)}
         </h3>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-muted">
           {dayEntries.length} entr{dayEntries.length === 1 ? "y" : "ies"}
         </p>
       </div>
       {dayEntries.length === 0 ? (
-        <p className="px-4 py-10 text-center text-sm text-slate-400">
+        <p className="px-4 py-10 text-center text-sm text-muted">
           Nothing scheduled for this day.
         </p>
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-line">
           {dayEntries.map((entry) => (
             <li
               key={`${entry.id}-${entry.date}`}
@@ -35,11 +35,11 @@ export function CalendarDay({ anchor, entries, onSelect }: CalendarDayProps) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <EntryKindBadge entry={entry} />
-                  <span className="truncate text-sm font-medium text-slate-800">
+                  <span className="truncate text-sm font-medium text-ink">
                     {entry.title}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-muted">
                   {entry.assignee?.email ?? "Unassigned"}
                   {entry.due
                     ? ` · due ${formatDate(entry.due)}`

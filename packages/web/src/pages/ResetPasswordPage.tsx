@@ -35,7 +35,7 @@ export default function ResetPasswordPage() {
 
   if (success) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
+      <div className="flex min-h-screen items-center justify-center bg-subtle px-4">
         <Card className="w-full max-w-md shadow-xl">
           <CardHeader className="text-center">
             <CardTitle className="text-2xl">Password reset</CardTitle>
@@ -54,7 +54,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
+    <div className="flex min-h-screen items-center justify-center bg-subtle px-4">
       <Card className="w-full max-w-md shadow-xl">
         <CardHeader className="text-center space-y-1">
           <CardTitle className="text-2xl">Reset password</CardTitle>
@@ -63,15 +63,15 @@ export default function ResetPasswordPage() {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700">New password</label>
+              <label className="text-sm font-medium text-ink-soft">New password</label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted" />
                 <input
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   type="password"
                   placeholder="••••••••"
-                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-4 pl-10 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-4 pl-10 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={isSubmitting}
                 />
               </div>
@@ -80,13 +80,13 @@ export default function ResetPasswordPage() {
               )}
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700">Confirm password</label>
+              <label className="text-sm font-medium text-ink-soft">Confirm password</label>
               <input
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 type="password"
                 placeholder="••••••••"
-                className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-4 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-10 w-full rounded-lg border border-line-strong bg-surface px-4 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={isSubmitting}
               />
             </div>
@@ -98,7 +98,7 @@ export default function ResetPasswordPage() {
         <CardFooter>
           <Button
             asChild
-            className="text-sm text-slate-600 hover:text-slate-900 bg-transparent px-0 py-0"
+            className="text-sm text-ink-soft hover:text-ink bg-transparent px-0 py-0"
           >
             <a href="/login">Back to sign in</a>
           </Button>

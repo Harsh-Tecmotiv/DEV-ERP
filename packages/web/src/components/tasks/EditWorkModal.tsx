@@ -13,7 +13,7 @@ export interface EditableWork {
 }
 
 const field =
-  "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
+  "mt-1 w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink";
 
 /** Edits a task or a subtask. Only the fields that changed are sent. */
 export function EditWorkModal({
@@ -79,18 +79,18 @@ export function EditWorkModal({
             void save();
           }}
         >
-          <h2 className="text-lg font-semibold text-slate-900">{heading}</h2>
-          {error ? <p className="rounded-lg bg-red-50 p-2 text-xs text-red-700">{error}</p> : null}
-          <label className="block text-xs font-medium text-slate-700">
+          <h2 className="text-lg font-semibold text-ink">{heading}</h2>
+          {error ? <p className="rounded-lg bg-danger-soft p-2 text-xs text-danger">{error}</p> : null}
+          <label className="block text-xs font-medium text-ink-soft">
             Title
             <input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
           </label>
-          <label className="block text-xs font-medium text-slate-700">
+          <label className="block text-xs font-medium text-ink-soft">
             Description
             <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} className={field} />
           </label>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium text-ink-soft">
               Priority
               <select value={priority} onChange={(e) => setPriority(e.target.value)} className={field}>
                 <option value="LOW">Low</option>
@@ -99,12 +99,12 @@ export function EditWorkModal({
                 <option value="CRITICAL">Critical</option>
               </select>
             </label>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium text-ink-soft">
               Due date
               <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={field} />
             </label>
           </div>
-          <label className="block text-xs font-medium text-slate-700">
+          <label className="block text-xs font-medium text-ink-soft">
             Assignee
             <select required value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} className={field}>
               {users.some((u) => u.id === assigneeId) ? null : (

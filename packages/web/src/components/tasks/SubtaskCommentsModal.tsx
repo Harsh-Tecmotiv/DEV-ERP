@@ -45,16 +45,16 @@ export function SubtaskCommentsModal({
   return (
     <Modal open onClose={onClose}>
       <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-slate-900">{subtask.title}</h2>
-        {error ? <p className="text-xs text-red-600">{error}</p> : null}
-        {comments?.length === 0 ? <p className="text-sm text-slate-400">No comments yet</p> : null}
+        <h2 className="text-lg font-semibold text-ink">{subtask.title}</h2>
+        {error ? <p className="text-xs text-danger">{error}</p> : null}
+        {comments?.length === 0 ? <p className="text-sm text-muted">No comments yet</p> : null}
         <ul className="space-y-2">
           {comments?.map((c) => (
-            <li key={c.id} className="rounded-lg border border-slate-100 p-3">
-              <p className="text-xs text-slate-500">
+            <li key={c.id} className="rounded-lg border border-line p-3">
+              <p className="text-xs text-muted">
                 {c.author?.email} · {new Date(c.createdAt).toLocaleString()}
               </p>
-              <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{c.content}</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm text-ink-soft">{c.content}</p>
             </li>
           ))}
         </ul>
@@ -64,7 +64,7 @@ export function SubtaskCommentsModal({
             maxLength={2000}
             onChange={(e) => setText(e.target.value)}
             placeholder="Write an update…"
-            className="h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+            className="h-10 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm"
           />
           <Button type="submit" disabled={busy || !text.trim()}>
             Comment

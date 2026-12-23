@@ -84,33 +84,33 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
     <>
       {open ? (
         <div
-          className="fixed inset-0 z-40 bg-ink/50 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-40 bg-scrim/50 backdrop-blur-sm md:hidden"
           onClick={onClose}
         />
       ) : null}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-ink text-white/80 transition-transform duration-300 md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-line bg-surface text-ink transition-transform duration-300 md:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="rail-grid flex h-16 items-center justify-between border-b border-white/10 px-5">
+        <div className="flex h-16 items-center justify-between border-b border-line px-5">
           <Link
             to="/dashboard"
             onClick={onClose}
             className="flex items-center gap-2.5"
           >
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary-600 font-display text-sm font-bold text-white">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary font-display text-sm font-bold text-on-accent">
               E
             </span>
-            <span className="font-display text-[15px] font-semibold tracking-tight text-white">
+            <span className="font-display text-[15px] font-semibold tracking-tight text-ink">
               ERP Personnel
             </span>
           </Link>
           <button
             onClick={onClose}
             aria-label="Close menu"
-            className="p-1.5 text-white/50 hover:text-white md:hidden"
+            className="p-1.5 text-muted hover:text-ink md:hidden"
           >
             <X className="h-4 w-4" />
           </button>
@@ -119,7 +119,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
           {groups.map((group) => (
             <div key={group.label}>
-              <p className="px-3 pb-2 font-mono text-[10px] tracking-tight text-white/30">
+              <p className="px-3 pb-2 font-mono text-[10px] tracking-tight text-muted">
                 {group.label}
               </p>
               <ul className="space-y-0.5">
@@ -133,23 +133,23 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                         onClick={onClose}
                         className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
                           active
-                            ? "bg-white/[0.08] text-white"
-                            : "text-white/55 hover:bg-white/[0.04] hover:text-white/90"
+                            ? "bg-primary-soft text-primary"
+                            : "text-ink hover:bg-subtle hover:text-ink"
                         }`}
                       >
                         {active ? (
-                          <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-primary-400" />
+                          <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-primary" />
                         ) : null}
                         <Icon
                           className={`h-4 w-4 ${
                             active
-                              ? "text-primary-300"
-                              : "text-white/40 group-hover:text-white/70"
+                              ? "text-primary"
+                              : "text-muted group-hover:text-ink"
                           }`}
                         />
                         <span className="flex-1">{item.label}</span>
                         {item.href === "/notifications" && unreadCount > 0 ? (
-                          <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+                          <span className="rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-semibold leading-none text-on-accent">
                             {unreadCount > 99 ? "99+" : unreadCount}
                           </span>
                         ) : null}
@@ -162,21 +162,21 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           ))}
         </nav>
 
-        <div className="border-t border-white/10 p-3">
+        <div className="border-t border-line p-3">
           <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 font-display text-xs font-semibold text-white">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-subtle font-display text-xs font-semibold text-ink">
               {user?.email.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-medium text-white">
+              <p className="truncate text-[13px] font-medium text-ink">
                 {user?.email}
               </p>
-              <p className="font-mono text-[10px] text-white/40">{user?.role}</p>
+              <p className="font-mono text-[10px] text-muted">{user?.role}</p>
             </div>
             <button
               onClick={logout}
               aria-label="Sign out"
-              className="rounded-md p-1.5 text-white/40 hover:bg-white/10 hover:text-white"
+              className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink"
             >
               <LogOut className="h-4 w-4" />
             </button>

@@ -34,16 +34,16 @@ export function CompleteOverrideModal({
   return (
     <Modal open={message !== null} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
-        <h2 className="text-lg font-semibold text-slate-900">Complete anyway?</h2>
-        <p className="text-sm text-slate-600">{message}</p>
-        <label className="block text-xs font-medium text-slate-700">
+        <h2 className="text-lg font-semibold text-ink">Complete anyway?</h2>
+        <p className="text-sm text-ink-soft">{message}</p>
+        <label className="block text-xs font-medium text-ink-soft">
           Reason for completing it now
           <textarea
             required
             rows={3}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm"
+            className="mt-1 w-full rounded-lg border border-line-strong bg-surface p-3 text-sm"
           />
         </label>
         <div className="flex justify-end gap-2">

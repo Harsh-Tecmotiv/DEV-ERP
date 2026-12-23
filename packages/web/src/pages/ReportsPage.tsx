@@ -46,30 +46,30 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "analytics", label: "Analytics" },
 ];
 
-const CHART_COLORS = ["#0ea5e9", "#f59e0b", "#ef4444", "#22c55e"];
+const CHART_COLORS = ["rgb(var(--c-info))", "rgb(var(--c-warning))", "rgb(var(--c-danger))", "rgb(var(--c-success))"];
 
 const STATUS_COLORS: Record<string, string> = {
-  TODO: "#94a3b8",
-  IN_PROGRESS: "#0ea5e9",
-  BLOCKED: "#f59e0b",
-  COMPLETED: "#22c55e",
+  TODO: "rgb(var(--c-muted))",
+  IN_PROGRESS: "rgb(var(--c-info))",
+  BLOCKED: "rgb(var(--c-warning))",
+  COMPLETED: "rgb(var(--c-success))",
 };
 
 const PRIORITY_COLORS: Record<string, string> = {
-  LOW: "#94a3b8",
-  MEDIUM: "#0ea5e9",
-  HIGH: "#f59e0b",
-  CRITICAL: "#ef4444",
+  LOW: "rgb(var(--c-muted))",
+  MEDIUM: "rgb(var(--c-info))",
+  HIGH: "rgb(var(--c-warning))",
+  CRITICAL: "rgb(var(--c-danger))",
 };
 
 const selectClass =
-  "h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
+  "h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary";
 
 function Stat({
   label,
   value,
   icon: Icon,
-  tone = "text-primary-600",
+  tone = "text-primary",
 }: {
   label: string;
   value: number | string;
@@ -81,8 +81,8 @@ function Stat({
       <CardContent className="flex items-center gap-3 p-4">
         <Icon className={`h-5 w-5 ${tone}`} />
         <div>
-          <p className="text-xs text-slate-400">{label}</p>
-          <p className="text-lg font-bold text-slate-800">{value}</p>
+          <p className="text-xs text-muted">{label}</p>
+          <p className="text-lg font-bold text-ink">{value}</p>
         </div>
       </CardContent>
     </Card>
@@ -105,7 +105,7 @@ function ChartCard({
       </CardHeader>
       <CardContent className="h-64">
         {empty ? (
-          <div className="flex h-full items-center justify-center text-sm text-slate-400">
+          <div className="flex h-full items-center justify-center text-sm text-muted">
             No data for this range.
           </div>
         ) : (
@@ -190,7 +190,7 @@ export default function ReportsPage() {
         date: t.dueDate ? t.dueDate.slice(0, 10) : "unscheduled",
         title: t.title,
         subtitle: `Deadline · ${t.assignee ?? "Unassigned"}`,
-        tone: "text-amber-600",
+        tone: "text-warning",
       })),
     ];
     return rows.sort((a, b) => a.date.localeCompare(b.date));
@@ -202,8 +202,8 @@ export default function ReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Reports & Analytics</h1>
-          <p className="text-slate-500">
+          <h1 className="text-2xl font-bold text-ink">Reports & Analytics</h1>
+          <p className="text-muted">
             {role === "ADMIN"
               ? "Organization-wide performance and operational insight."
               : role === "SUB_ADMIN"
@@ -243,7 +243,7 @@ export default function ReportsPage() {
       </div>
 
       {isManager ? (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-muted">
           The work report has a summary per person, work done, work still open
           and blockers. It follows the person, team, dates and priority chosen
           below; with no dates it covers the last 30 days.
@@ -251,15 +251,15 @@ export default function ReportsPage() {
       ) : null}
 
       {exportError ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+        <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           {exportError}
         </p>
       ) : null}
 
       {isManager ? (
-        <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 rounded-lg border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="space-y-1">
-            <span className="text-xs font-medium text-slate-500">Employee</span>
+            <span className="text-xs font-medium text-muted">Employee</span>
             <select
               className={selectClass}
               value={filters.assigneeId ?? ""}
@@ -275,7 +275,7 @@ export default function ReportsPage() {
           </label>
           {role === "ADMIN" ? (
             <label className="space-y-1">
-              <span className="text-xs font-medium text-slate-500">Sub-Admin</span>
+              <span className="text-xs font-medium text-muted">Sub-Admin</span>
               <select
                 className={selectClass}
                 value={filters.subAdminId ?? ""}
@@ -291,7 +291,7 @@ export default function ReportsPage() {
             </label>
           ) : null}
           <label className="space-y-1">
-            <span className="text-xs font-medium text-slate-500">Status</span>
+            <span className="text-xs font-medium text-muted">Status</span>
             <select
               className={selectClass}
               value={filters.status ?? ""}
@@ -305,7 +305,7 @@ export default function ReportsPage() {
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-xs font-medium text-slate-500">Priority</span>
+            <span className="text-xs font-medium text-muted">Priority</span>
             <select
               className={selectClass}
               value={filters.priority ?? ""}
@@ -319,7 +319,7 @@ export default function ReportsPage() {
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-xs font-medium text-slate-500">From</span>
+            <span className="text-xs font-medium text-muted">From</span>
             <input
               type="date"
               className={selectClass}
@@ -328,7 +328,7 @@ export default function ReportsPage() {
             />
           </label>
           <label className="space-y-1">
-            <span className="text-xs font-medium text-slate-500">To</span>
+            <span className="text-xs font-medium text-muted">To</span>
             <input
               type="date"
               className={selectClass}
@@ -351,7 +351,7 @@ export default function ReportsPage() {
         </div>
       ) : null}
 
-      <div className="flex w-fit rounded-lg border border-slate-200 bg-white p-1">
+      <div className="flex w-fit rounded-lg border border-line bg-surface p-1">
         {TABS.map((option) => (
           <button
             key={option.value}
@@ -359,8 +359,8 @@ export default function ReportsPage() {
             onClick={() => setTab(option.value)}
             className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
               tab === option.value
-                ? "bg-primary-600 text-white"
-                : "text-slate-500 hover:bg-slate-100"
+                ? "bg-primary text-on-accent"
+                : "text-muted hover:bg-subtle"
             }`}
           >
             {option.label}
@@ -373,14 +373,14 @@ export default function ReportsPage() {
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
-              className="h-16 animate-pulse rounded-lg border border-slate-100 bg-slate-50"
+              className="h-16 animate-pulse rounded-lg border border-line bg-subtle"
             />
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-lg border border-red-100 bg-red-50/50 py-12 text-center">
-          <AlertCircle className="mx-auto mb-2 h-8 w-8 text-red-500" />
-          <p className="text-sm text-slate-600">{error}</p>
+        <div className="rounded-lg border border-danger/30 bg-danger-soft py-12 text-center">
+          <AlertCircle className="mx-auto mb-2 h-8 w-8 text-danger" />
+          <p className="text-sm text-ink-soft">{error}</p>
           <Button
             variant="outline"
             size="sm"
@@ -398,51 +398,51 @@ export default function ReportsPage() {
               label="Completed"
               value={summary.completed}
               icon={CheckCircle2}
-              tone="text-green-600"
+              tone="text-success"
             />
             <Stat
               label="Pending"
               value={summary.pending}
               icon={Clock}
-              tone="text-blue-600"
+              tone="text-info"
             />
             <Stat
               label="Blocked"
               value={summary.blocked}
               icon={XCircle}
-              tone="text-amber-500"
+              tone="text-warning"
             />
             <Stat
               label="Overdue"
               value={summary.overdue}
               icon={AlertCircle}
-              tone="text-red-500"
+              tone="text-danger"
             />
             <Stat
               label="Completion"
               value={`${summary.completionRate}%`}
               icon={BarChart3}
-              tone="text-primary-600"
+              tone="text-primary"
             />
           </div>
 
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Employee Activity</CardTitle>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted">
                 Activity indicators, not a productivity score. Read them with
                 priority, effort, and blocked time.
               </p>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               {overview.employees.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-400">
+                <p className="py-6 text-center text-sm text-muted">
                   No employee activity in this range.
                 </p>
               ) : (
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-400">
+                    <tr className="border-b border-line text-left text-xs uppercase text-muted">
                       <th className="px-2 py-2">Employee</th>
                       <th className="px-2 py-2">Assigned</th>
                       <th className="px-2 py-2">Done</th>
@@ -456,16 +456,16 @@ export default function ReportsPage() {
                     {overview.employees.map((row) => (
                       <tr
                         key={row.userId}
-                        className="border-b border-slate-100 hover:bg-slate-50"
+                        className="border-b border-line hover:bg-subtle"
                       >
-                        <td className="max-w-[16rem] truncate px-2 py-2 font-medium text-slate-800">
+                        <td className="max-w-[16rem] truncate px-2 py-2 font-medium text-ink">
                           {row.email}
                         </td>
                         <td className="px-2 py-2">{row.assigned}</td>
-                        <td className="px-2 py-2 text-green-700">{row.completed}</td>
+                        <td className="px-2 py-2 text-success">{row.completed}</td>
                         <td className="px-2 py-2">{row.pending}</td>
-                        <td className="px-2 py-2 text-amber-600">{row.blocked}</td>
-                        <td className="px-2 py-2 text-red-600">{row.overdue}</td>
+                        <td className="px-2 py-2 text-warning">{row.blocked}</td>
+                        <td className="px-2 py-2 text-danger">{row.overdue}</td>
                         <td className="px-2 py-2">{row.effortHours}</td>
                       </tr>
                     ))}
@@ -483,7 +483,7 @@ export default function ReportsPage() {
               <CardContent className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-400">
+                    <tr className="border-b border-line text-left text-xs uppercase text-muted">
                       <th className="px-2 py-2">Sub-Admin</th>
                       <th className="px-2 py-2">Team</th>
                       <th className="px-2 py-2">Tasks</th>
@@ -493,14 +493,14 @@ export default function ReportsPage() {
                   </thead>
                   <tbody>
                     {overview.subAdmins.map((row) => (
-                      <tr key={row.subAdminId} className="border-b border-slate-100">
-                        <td className="px-2 py-2 font-medium text-slate-800">
+                      <tr key={row.subAdminId} className="border-b border-line">
+                        <td className="px-2 py-2 font-medium text-ink">
                           {row.email}
                         </td>
                         <td className="px-2 py-2">{row.teamSize}</td>
                         <td className="px-2 py-2">{row.tasks}</td>
-                        <td className="px-2 py-2 text-green-700">{row.completed}</td>
-                        <td className="px-2 py-2 text-amber-600">{row.blocked}</td>
+                        <td className="px-2 py-2 text-success">{row.completed}</td>
+                        <td className="px-2 py-2 text-warning">{row.blocked}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -516,7 +516,7 @@ export default function ReportsPage() {
               </CardHeader>
               <CardContent>
                 {overview.blockedTasks.length === 0 ? (
-                  <p className="py-4 text-center text-sm text-slate-400">
+                  <p className="py-4 text-center text-sm text-muted">
                     Nothing blocked.
                   </p>
                 ) : (
@@ -524,12 +524,12 @@ export default function ReportsPage() {
                     {overview.blockedTasks.map((task) => (
                       <li
                         key={task.id}
-                        className="rounded-lg border border-amber-100 bg-amber-50/50 px-3 py-2"
+                        className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2"
                       >
-                        <p className="text-sm font-medium text-slate-800">
+                        <p className="text-sm font-medium text-ink">
                           {task.taskIdentifier} · {task.title}
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-muted">
                           {task.assignee ?? "Unassigned"} ·{" "}
                           {task.reason ?? "No reason recorded"}
                         </p>
@@ -546,7 +546,7 @@ export default function ReportsPage() {
               </CardHeader>
               <CardContent>
                 {overview.overdueTasks.length === 0 ? (
-                  <p className="py-4 text-center text-sm text-slate-400">
+                  <p className="py-4 text-center text-sm text-muted">
                     Nothing overdue.
                   </p>
                 ) : (
@@ -554,15 +554,15 @@ export default function ReportsPage() {
                     {overview.overdueTasks.map((task) => (
                       <li
                         key={task.id}
-                        className="rounded-lg border border-red-100 bg-red-50/50 px-3 py-2"
+                        className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-medium text-slate-800">
+                          <p className="text-sm font-medium text-ink">
                             {task.taskIdentifier} · {task.title}
                           </p>
                           <Badge variant="destructive">{task.priority}</Badge>
                         </div>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-muted">
                           {task.assignee ?? "Unassigned"} ·{" "}
                           {task.dueDate
                             ? formatDate(task.dueDate)
@@ -584,25 +584,25 @@ export default function ReportsPage() {
                 </CardHeader>
                 <CardContent>
                   {overview.upcomingDeadlines.length === 0 ? (
-                    <p className="py-4 text-center text-sm text-slate-400">
+                    <p className="py-4 text-center text-sm text-muted">
                       No upcoming deadlines.
                     </p>
                   ) : (
-                    <ul className="divide-y divide-slate-100">
+                    <ul className="divide-y divide-line">
                       {overview.upcomingDeadlines.map((task) => (
                         <li
                           key={task.id}
                           className="flex items-center justify-between gap-2 py-2 text-sm"
                         >
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-slate-800">
+                            <p className="truncate font-medium text-ink">
                               {task.title}
                             </p>
-                            <p className="text-xs text-slate-400">
+                            <p className="text-xs text-muted">
                               {task.assignee ?? "Unassigned"}
                             </p>
                           </div>
-                          <span className="shrink-0 text-xs font-semibold text-slate-500">
+                          <span className="shrink-0 text-xs font-semibold text-muted">
                             {task.dueDate
                               ? formatDate(task.dueDate)
                               : "—"}
@@ -621,18 +621,18 @@ export default function ReportsPage() {
               </CardHeader>
               <CardContent>
                 {timeline.length === 0 ? (
-                  <p className="py-4 text-center text-sm text-slate-400">
+                  <p className="py-4 text-center text-sm text-muted">
                     Nothing on your timeline yet.
                   </p>
                 ) : (
-                  <ol className="relative space-y-3 border-l border-slate-200 pl-4">
+                  <ol className="relative space-y-3 border-l border-line pl-4">
                     {timeline.map((item) => (
                       <li key={item.key} className="relative">
-                        <span className="absolute -left-[1.35rem] top-1.5 h-2 w-2 rounded-full bg-slate-300" />
-                        <p className="text-sm font-medium text-slate-800">
+                        <span className="absolute -left-[1.35rem] top-1.5 h-2 w-2 rounded-full bg-line-strong" />
+                        <p className="text-sm font-medium text-ink">
                           {item.title}
                         </p>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-muted">
                           {item.date} · {item.subtitle}
                         </p>
                       </li>
@@ -645,7 +645,7 @@ export default function ReportsPage() {
         </div>
       ) : tab === "analytics" && analytics ? (
         <div className="space-y-4">
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+          <div className="rounded-lg border border-warning/30 bg-warning-soft px-4 py-2 text-sm text-warning">
             {analytics.contextNote}
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
@@ -655,7 +655,7 @@ export default function ReportsPage() {
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={analytics.taskDistribution}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--c-line))" />
                   <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                   <Tooltip />
@@ -677,7 +677,7 @@ export default function ReportsPage() {
             >
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={analytics.completionTrends}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--c-line))" />
                   <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                   <Tooltip />
@@ -686,7 +686,7 @@ export default function ReportsPage() {
                     type="monotone"
                     dataKey="completed"
                     name="Completed"
-                    stroke="#22c55e"
+                    stroke="rgb(var(--c-success))"
                     strokeWidth={2}
                     dot={false}
                   />
@@ -694,7 +694,7 @@ export default function ReportsPage() {
                     type="monotone"
                     dataKey="created"
                     name="Created"
-                    stroke="#0ea5e9"
+                    stroke="rgb(var(--c-info))"
                     strokeWidth={2}
                     dot={false}
                   />
@@ -708,7 +708,7 @@ export default function ReportsPage() {
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={analytics.employeeWorkload}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--c-line))" />
                   <XAxis
                     dataKey="email"
                     tick={{ fontSize: 10 }}
@@ -717,8 +717,8 @@ export default function ReportsPage() {
                   <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="openTasks" name="Open tasks" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="blocked" name="Blocked" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="openTasks" name="Open tasks" fill="rgb(var(--c-info))" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="blocked" name="Blocked" fill="rgb(var(--c-warning))" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </ChartCard>

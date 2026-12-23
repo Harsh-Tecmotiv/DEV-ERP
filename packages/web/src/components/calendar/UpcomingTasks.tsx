@@ -13,13 +13,13 @@ export function UpcomingTasks({ entries, onSelect }: UpcomingTasksProps) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <CalendarClock className="h-4 w-4 text-primary-600" />
+          <CalendarClock className="h-4 w-4 text-primary" />
           Upcoming Tasks
         </CardTitle>
       </CardHeader>
       <CardContent>
         {entries.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-400">
+          <p className="py-6 text-center text-sm text-muted">
             No upcoming deadlines.
           </p>
         ) : (
@@ -29,13 +29,13 @@ export function UpcomingTasks({ entries, onSelect }: UpcomingTasksProps) {
                 <button
                   type="button"
                   onClick={() => onSelect(entry)}
-                  className="w-full rounded-lg border border-slate-100 px-3 py-2 text-left transition-colors hover:border-slate-200 hover:bg-slate-50"
+                  className="w-full rounded-lg border border-line px-3 py-2 text-left transition-colors hover:border-line hover:bg-subtle"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium text-slate-800">
+                    <span className="truncate text-sm font-medium text-ink">
                       {entry.title}
                     </span>
-                    <span className="shrink-0 text-xs font-semibold text-slate-500">
+                    <span className="shrink-0 text-xs font-semibold text-muted">
                       {entry.due
                         ? formatDate(entry.due, {
                             month: "short",
@@ -44,7 +44,7 @@ export function UpcomingTasks({ entries, onSelect }: UpcomingTasksProps) {
                         : "—"}
                     </span>
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-slate-400">
+                  <p className="mt-0.5 truncate text-xs text-muted">
                     {entry.taskIdentifier} · {entry.assignee?.email ?? "Unassigned"}
                   </p>
                 </button>

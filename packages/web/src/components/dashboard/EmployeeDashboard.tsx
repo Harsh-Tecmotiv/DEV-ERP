@@ -42,8 +42,8 @@ export default function EmployeeDashboard() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">My Workspace</h1>
-          <p className="text-slate-500">
+          <h1 className="text-2xl font-bold text-ink">My Workspace</h1>
+          <p className="text-muted">
             Your assigned tasks and upcoming deadlines.
           </p>
         </div>
@@ -107,10 +107,10 @@ export default function EmployeeDashboard() {
             <div className="space-y-3">
               {data.todaysPriorities.length > 0 ? (
                 data.todaysPriorities.map((task: any) => (
-                  <div key={task.id} className="flex items-center justify-between p-3 rounded-lg border border-slate-100 bg-slate-50">
+                  <div key={task.id} className="flex items-center justify-between p-3 rounded-lg border border-line bg-subtle">
                     <div className="flex items-center gap-3 flex-1">
-                      <Clock className="h-4 w-4 text-slate-400" />
-                      <div className="text-sm text-slate-900">{task.title}</div>
+                      <Clock className="h-4 w-4 text-muted" />
+                      <div className="text-sm text-ink">{task.title}</div>
                     </div>
                     <Badge variant="outline">
                       {task.status.charAt(0).toUpperCase() + task.status.slice(1).toLowerCase()}
@@ -118,7 +118,7 @@ export default function EmployeeDashboard() {
                   </div>
                 ))
               ) : (
-                <div className="text-center py-8 text-slate-400 text-sm">
+                <div className="text-center py-8 text-muted text-sm">
                   No tasks due today
                 </div>
               )}
@@ -138,18 +138,18 @@ export default function EmployeeDashboard() {
             <div className="space-y-3">
               {data.upcomingDeadlines.length > 0 ? (
                 data.upcomingDeadlines.map((task: any) => (
-                  <div key={task.id} className="flex items-center justify-between p-3 rounded-lg border border-slate-100 bg-slate-50">
+                  <div key={task.id} className="flex items-center justify-between p-3 rounded-lg border border-line bg-subtle">
                     <div className="flex items-center gap-3 flex-1">
-                      <AlertCircle className="h-4 w-4 text-amber-500" />
-                      <div className="text-sm text-slate-900">{task.title}</div>
+                      <AlertCircle className="h-4 w-4 text-warning" />
+                      <div className="text-sm text-ink">{task.title}</div>
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-muted">
                       {formatDate(task.dueDate)}
                     </div>
                   </div>
                 ))
               ) : (
-                <div className="text-center py-8 text-slate-400 text-sm">
+                <div className="text-center py-8 text-muted text-sm">
                   No upcoming deadlines
                 </div>
               )}
@@ -168,7 +168,7 @@ export default function EmployeeDashboard() {
                 <CardTitle>My Active Projects</CardTitle>
                 <CardDescription>Projects you are participating in</CardDescription>
               </div>
-              <Link to="/projects" className="text-xs font-medium text-primary-600 hover:underline">
+              <Link to="/projects" className="text-xs font-medium text-primary hover:underline">
                 All projects
               </Link>
             </CardHeader>
@@ -178,17 +178,17 @@ export default function EmployeeDashboard() {
                   <Link
                     key={p.id}
                     to={`/projects/${p.id}`}
-                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 hover:bg-slate-100"
+                    className="flex items-center justify-between rounded-lg border border-line bg-subtle p-3 hover:bg-subtle"
                   >
                     <div className="min-w-0">
-                      <span className="font-mono text-[11px] text-slate-400">{p.projectIdentifier}</span>
-                      <div className="truncate text-sm font-medium text-slate-900">{p.name}</div>
+                      <span className="font-mono text-[11px] text-muted">{p.projectIdentifier}</span>
+                      <div className="truncate text-sm font-medium text-ink">{p.name}</div>
                     </div>
                     <Badge variant="outline">{p.status}</Badge>
                   </Link>
                 ))
               ) : (
-                <p className="py-4 text-center text-sm text-slate-400">No active projects</p>
+                <p className="py-4 text-center text-sm text-muted">No active projects</p>
               )}
             </CardContent>
           </Card>
@@ -204,19 +204,19 @@ export default function EmployeeDashboard() {
                   <Link
                     key={s.id}
                     to={`/tasks/${s.taskId}`}
-                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 hover:bg-slate-100"
+                    className="flex items-center justify-between rounded-lg border border-line bg-subtle p-3 hover:bg-subtle"
                   >
                     <div className="min-w-0">
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-[11px] text-muted">
                         {s.subtaskIdentifier} · {s.taskTitle}
                       </div>
-                      <div className="truncate text-sm font-medium text-slate-900">{s.title}</div>
+                      <div className="truncate text-sm font-medium text-ink">{s.title}</div>
                     </div>
                     <Badge variant="outline">{s.status}</Badge>
                   </Link>
                 ))
               ) : (
-                <p className="py-4 text-center text-sm text-slate-400">No open subtasks</p>
+                <p className="py-4 text-center text-sm text-muted">No open subtasks</p>
               )}
             </CardContent>
           </Card>
@@ -230,14 +230,14 @@ function EmployeeDashboardSkeleton() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-bold text-slate-900 animate-pulse">My Workspace</h1>
-        <p className="text-slate-500 animate-pulse">Loading your data&hellip;</p>
+        <h1 className="text-2xl font-bold text-ink animate-pulse">My Workspace</h1>
+        <p className="text-muted animate-pulse">Loading your data&hellip;</p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="p-5 rounded-xl border border-slate-200 bg-white">
-            <div className="h-4 w-24 bg-slate-200 rounded animate-pulse" />
-            <div className="mt-4 h-8 w-32 bg-slate-200 rounded animate-pulse" />
+          <div key={i} className="p-5 rounded-xl border border-line bg-surface">
+            <div className="h-4 w-24 bg-sunken rounded animate-pulse" />
+            <div className="mt-4 h-8 w-32 bg-sunken rounded animate-pulse" />
           </div>
         ))}
       </div>
@@ -248,9 +248,9 @@ function EmployeeDashboardSkeleton() {
 function DashboardError({ error }: { error: string }) {
   return (
     <div className="flex flex-col items-center justify-center min-h-[300px]">
-      <AlertCircle className="h-12 w-12 text-red-500 mb-4" />
-      <h2 className="text-lg font-medium text-slate-900">Failed to load dashboard</h2>
-      <p className="text-sm text-slate-500 text-center max-w-md">{error}</p>
+      <AlertCircle className="h-12 w-12 text-danger mb-4" />
+      <h2 className="text-lg font-medium text-ink">Failed to load dashboard</h2>
+      <p className="text-sm text-muted text-center max-w-md">{error}</p>
     </div>
   );
 }
@@ -258,9 +258,9 @@ function DashboardError({ error }: { error: string }) {
 function DashboardEmpty() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[300px]">
-      <LayoutDashboard className="h-12 w-12 text-slate-300 mb-4" />
-      <h2 className="text-lg font-medium text-slate-900">No data available</h2>
-      <p className="text-sm text-slate-500 text-center">
+      <LayoutDashboard className="h-12 w-12 text-muted mb-4" />
+      <h2 className="text-lg font-medium text-ink">No data available</h2>
+      <p className="text-sm text-muted text-center">
         Dashboard data could not be loaded.
       </p>
     </div>

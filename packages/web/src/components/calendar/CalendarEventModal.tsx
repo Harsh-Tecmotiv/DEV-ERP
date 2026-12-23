@@ -25,7 +25,7 @@ interface CalendarEventModalProps {
 }
 
 const inputClass =
-  "flex h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-500";
+  "flex h-9 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary";
 
 export function CalendarEventModal({
   open,
@@ -149,14 +149,14 @@ export function CalendarEventModal({
   return (
     <Modal open={open} onClose={() => !saving && onClose()}>
       {loadingEvent ? (
-        <div className="py-8 text-center text-sm text-slate-400">
+        <div className="py-8 text-center text-sm text-muted">
           Loading event details…
         </div>
       ) : mode === "view" && event ? (
         <div className="space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
-              <h3 className="text-lg font-semibold text-slate-900">
+              <h3 className="text-lg font-semibold text-ink">
                 {event.title}
               </h3>
               <div className="flex flex-wrap gap-1.5">
@@ -167,20 +167,20 @@ export function CalendarEventModal({
           </div>
 
           {event.description ? (
-            <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3 text-sm whitespace-pre-wrap text-slate-700">
+            <div className="rounded-lg border border-line bg-subtle/70 p-3 text-sm whitespace-pre-wrap text-ink-soft">
               {event.description}
             </div>
           ) : (
-            <p className="text-sm italic text-slate-400">No description</p>
+            <p className="text-sm italic text-muted">No description</p>
           )}
 
-          <dl className="space-y-2 text-sm text-slate-600">
+          <dl className="space-y-2 text-sm text-ink-soft">
             <div className="flex items-center gap-2">
-              <CalendarDays className="h-4 w-4 text-slate-400" />
+              <CalendarDays className="h-4 w-4 text-muted" />
               <span>{event.eventDate}</span>
             </div>
             <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-slate-400" />
+              <Clock className="h-4 w-4 text-muted" />
               <span>
                 {event.allDay
                   ? "All day"
@@ -189,32 +189,32 @@ export function CalendarEventModal({
             </div>
             {event.location ? (
               <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-slate-400" />
+                <MapPin className="h-4 w-4 text-muted" />
                 <span>{event.location}</span>
               </div>
             ) : null}
             {event.createdBy ? (
               <div className="flex items-center gap-2">
-                <User className="h-4 w-4 text-slate-400" />
+                <User className="h-4 w-4 text-muted" />
                 <span>Created by {event.createdBy.email}</span>
               </div>
             ) : null}
           </dl>
 
-          <div className="border-t border-slate-100 pt-2 text-[11px] text-slate-400 space-y-0.5">
+          <div className="border-t border-line pt-2 text-[11px] text-muted space-y-0.5">
             <div>Created: {new Date(event.createdAt).toLocaleString()}</div>
             <div>Last updated: {new Date(event.updatedAt).toLocaleString()}</div>
           </div>
 
           {error ? (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
               {error}
             </p>
           ) : null}
 
           {confirmDelete ? (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-2">
-              <p className="text-xs font-medium text-red-800">
+            <div className="rounded-lg border border-danger/30 bg-danger-soft p-3 space-y-2">
+              <p className="text-xs font-medium text-danger">
                 Delete this event permanently?
               </p>
               <div className="flex justify-end gap-2">
@@ -256,7 +256,7 @@ export function CalendarEventModal({
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="text-red-600 hover:bg-red-50"
+                    className="text-danger hover:bg-danger-soft"
                     onClick={() => setConfirmDelete(true)}
                   >
                     <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
@@ -271,18 +271,18 @@ export function CalendarEventModal({
         </div>
       ) : (
         <form onSubmit={handleSave} className="space-y-4">
-          <h3 className="text-lg font-semibold text-slate-900">
+          <h3 className="text-lg font-semibold text-ink">
             {mode === "edit" ? "Edit Event" : "New Calendar Event"}
           </h3>
 
           {error ? (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
               {error}
             </p>
           ) : null}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
+            <label className="mb-1 block text-xs font-medium text-ink-soft">
               Event title
             </label>
             <input
@@ -297,7 +297,7 @@ export function CalendarEventModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
+            <label className="mb-1 block text-xs font-medium text-ink-soft">
               Description
             </label>
             <textarea
@@ -305,13 +305,13 @@ export function CalendarEventModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Agenda, notes, or details"
-              className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="w-full rounded-lg border border-line-strong bg-surface p-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-ink-soft">
                 Date
               </label>
               <input
@@ -323,7 +323,7 @@ export function CalendarEventModal({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-ink-soft">
                 Category
               </label>
               <select
@@ -340,12 +340,12 @@ export function CalendarEventModal({
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2 text-sm text-ink-soft">
             <input
               type="checkbox"
               checked={allDay}
               onChange={(e) => setAllDay(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-primary-600"
+              className="h-4 w-4 rounded border-line-strong text-primary"
             />
             All-day event
           </label>
@@ -353,7 +353,7 @@ export function CalendarEventModal({
           {!allDay ? (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   Start time
                 </label>
                 <input
@@ -364,7 +364,7 @@ export function CalendarEventModal({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
+                <label className="mb-1 block text-xs font-medium text-ink-soft">
                   End time
                 </label>
                 <input
@@ -379,7 +379,7 @@ export function CalendarEventModal({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-ink-soft">
                 Visibility
               </label>
               <select
@@ -395,7 +395,7 @@ export function CalendarEventModal({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label className="mb-1 block text-xs font-medium text-ink-soft">
                 Location (optional)
               </label>
               <input

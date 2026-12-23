@@ -15,7 +15,7 @@ interface CalendarEntryModalProps {
 }
 
 const inputClass =
-  "h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
+  "h-9 w-full rounded-lg border border-line-strong bg-surface px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary";
 
 export function CalendarEntryModal({
   entry,
@@ -94,10 +94,10 @@ export function CalendarEntryModal({
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-lg font-semibold text-slate-900">
+            <h3 className="text-lg font-semibold text-ink">
               {entry.title}
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-muted">
               {entry.taskIdentifier ?? entry.kind.replace("_", " ")}
             </p>
           </div>
@@ -106,28 +106,28 @@ export function CalendarEntryModal({
           </Badge>
         </div>
 
-        <dl className="space-y-1 text-sm text-slate-600">
+        <dl className="space-y-1 text-sm text-ink-soft">
           {entry.assignee ? (
             <div className="flex gap-2">
-              <dt className="w-20 text-slate-400">Employee</dt>
+              <dt className="w-20 text-muted">Employee</dt>
               <dd>{entry.assignee.email}</dd>
             </div>
           ) : null}
           {entry.start ? (
             <div className="flex gap-2">
-              <dt className="w-20 text-slate-400">Starts</dt>
+              <dt className="w-20 text-muted">Starts</dt>
               <dd>{formatDate(entry.start)}</dd>
             </div>
           ) : null}
           {entry.due ? (
             <div className="flex gap-2">
-              <dt className="w-20 text-slate-400">Due</dt>
+              <dt className="w-20 text-muted">Due</dt>
               <dd>{formatDate(entry.due)}</dd>
             </div>
           ) : null}
           {entry.completedAt ? (
             <div className="flex gap-2">
-              <dt className="w-20 text-slate-400">Completed</dt>
+              <dt className="w-20 text-muted">Completed</dt>
               <dd>{new Date(entry.completedAt).toLocaleDateString()}</dd>
             </div>
           ) : null}
@@ -136,17 +136,17 @@ export function CalendarEntryModal({
         <Link
           to={entry.href}
           onClick={onClose}
-          className="inline-block text-sm font-medium text-primary-600 hover:underline"
+          className="inline-block text-sm font-medium text-primary hover:underline"
         >
           Open details →
         </Link>
 
         {canEdit ? (
-          <div className="space-y-3 border-t border-slate-100 pt-4">
-            <p className="text-sm font-medium text-slate-700">Reschedule</p>
+          <div className="space-y-3 border-t border-line pt-4">
+            <p className="text-sm font-medium text-ink-soft">Reschedule</p>
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1">
-                <span className="text-xs font-medium text-slate-500">
+                <span className="text-xs font-medium text-muted">
                   Start date
                 </span>
                 <input
@@ -157,7 +157,7 @@ export function CalendarEntryModal({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-xs font-medium text-slate-500">
+                <span className="text-xs font-medium text-muted">
                   Due date
                 </span>
                 <input
@@ -168,7 +168,7 @@ export function CalendarEntryModal({
                 />
               </label>
             </div>
-            {error ? <p className="text-sm text-red-600">{error}</p> : null}
+            {error ? <p className="text-sm text-danger">{error}</p> : null}
             <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={onClose}>
                 Cancel
