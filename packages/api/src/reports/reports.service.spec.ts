@@ -131,6 +131,25 @@ describe("ReportsService", () => {
       );
     });
 
+    it("includes old overdue and blocked tasks outside the date range", async () => {
+      prisma.task.findMany.mockResolvedValue([]);
+      prisma.user.findMany.mockResolvedValue([]);
+      prisma.employeeProfile.findMany.mockResolvedValue([]);
+
+      await service.getOverview(
+        { id: "admin-1", email: "a@erp.test", role: Role.ADMIN, isActive: true },
+        "org",
+        {},
+      );
+
+      expect(prisma.task.findMany.mock.calls[0][0].where.OR).toEqual(
+        expect.arrayContaining([
+          { status: { not: "COMPLETED" }, dueDate: { lt: expect.any(Date) } },
+          { status: "BLOCKED" },
+        ]),
+      );
+    });
+
     it("groups a completion trend by day", async () => {
       prisma.task.findMany.mockResolvedValue([
         task({

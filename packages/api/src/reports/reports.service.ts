@@ -213,7 +213,12 @@ export class ReportsService {
     const where: any = { ...taskWhere };
     if (filters.status) where.status = filters.status;
     if (filters.priority) where.priority = filters.priority;
-    where.OR = this.rangeClause(start, end);
+    // Unfinished overdue or blocked work matters however old it is.
+    where.OR = [
+      ...this.rangeClause(start, end),
+      { status: { not: TaskStatus.COMPLETED }, dueDate: { lt: this.normalizeDate() } },
+      { status: TaskStatus.BLOCKED },
+    ];
 
     const today = this.normalizeDate();
     const memberWhere: any = { role: Role.EMPLOYEE, isActive: true };
