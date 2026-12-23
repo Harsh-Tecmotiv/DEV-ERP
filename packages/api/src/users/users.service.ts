@@ -185,6 +185,8 @@ export class UsersService {
     ) {
       if (data.reportingManagerId !== undefined || data.subAdminId !== undefined) {
         this.validateManagerAssignment(currentUser, user, data.reportingManagerId, data.subAdminId);
+        await this.assertValidManager(id, data.reportingManagerId, [Role.ADMIN, Role.SUB_ADMIN]);
+        await this.assertValidManager(id, data.subAdminId, [Role.SUB_ADMIN]);
       }
 
       const result = await this.prisma.$transaction(async (tx) => {
@@ -353,7 +355,7 @@ export class UsersService {
     if (currentUser.role === Role.SUB_ADMIN) {
       const isTeamMember =
         target.employeeProfile?.subAdminId === currentUser.id ||
-        target.reportingManagerId === currentUser.id;
+        target.employeeProfile?.reportingManagerId === currentUser.id;
       if (isTeamMember) return;
     }
 
@@ -372,9 +374,28 @@ export class UsersService {
 
     // Sub-Admin can only assign employees to themselves as reporting manager
     if (currentUser.role === Role.SUB_ADMIN) {
-      if (reportingManagerId && reportingManagerId !== currentUser.id) {
+      if (
+        (reportingManagerId && reportingManagerId !== currentUser.id) ||
+        (subAdminId && subAdminId !== currentUser.id)
+      ) {
         throw new ForbiddenException("Sub-Admins can only assign employees to themselves");
       }
+    }
+  }
+
+  private async assertValidManager(
+    userId: string,
+    managerId: string | null | undefined,
+    roles: Role[],
+  ) {
+    if (!managerId) return;
+    const manager = await this.prisma.user.findUnique({ where: { id: managerId } });
+    if (
+      managerId === userId ||
+      !manager?.isActive ||
+      !roles.includes(manager.role as Role)
+    ) {
+      throw new BadRequestException("Choose an active manager with a suitable role");
     }
   }
 
