@@ -492,8 +492,6 @@ export const dashboardApi = {
       inProgressTasks: number;
       completedTasks: number;
       blockedTasks: number;
-      dailyReportsSubmitted: number;
-      dailyReportsPending: number;
       employeeProgress: any[];
       upcomingDeadlines: any[];
       criticalNotifications: any[];
@@ -506,8 +504,6 @@ export const dashboardApi = {
       pendingTasks: number;
       completedTasks: number;
       blockedTasks: number;
-      dailyReportsSubmitted: number;
-      dailyReportsPending: number;
       employeeProgress: any[];
       upcomingDeadlines: any[];
     }>(`${API_BASE}/dashboard/sub-admin`),
@@ -519,9 +515,7 @@ export const dashboardApi = {
       pendingTasks: number;
       completedTasks: number;
       blockedTasks: number;
-      dailyReportSubmissionStatus: any;
       upcomingDeadlines: any[];
-      recentNotifications: any[];
     }>(`${API_BASE}/dashboard/employee`),
 };
 

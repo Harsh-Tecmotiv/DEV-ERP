@@ -20,7 +20,6 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
-  Calendar,
   LayoutDashboard,
 } from "lucide-react";
 
@@ -67,7 +66,7 @@ export default function SubAdminDashboard() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Team Dashboard</h1>
           <p className="text-slate-500">
-            Overview of your assigned employees&rsquo; tasks and daily reports.
+            Overview of your assigned employees&rsquo; tasks and progress.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -77,8 +76,8 @@ export default function SubAdminDashboard() {
           <Button variant="outline" size="sm" onClick={() => navigate("/calendar")}>
             Calendar
           </Button>
-          <Button size="sm" onClick={() => navigate("/daily-reports/manager")}>
-            Review Reports
+          <Button size="sm" onClick={() => navigate("/reports")}>
+            Reports & Exports
           </Button>
         </div>
       </div>
@@ -118,7 +117,7 @@ export default function SubAdminDashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {/* Team task distribution */}
         <Card>
           <CardHeader>
@@ -149,51 +148,6 @@ export default function SubAdminDashboard() {
           </CardContent>
         </Card>
 
-        {/* Daily reports status */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Daily Reports</CardTitle>
-            <CardDescription>
-              Submitted vs pending reports from your team
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={[
-                    { name: "Submitted", value: data.dailyReportsSubmitted },
-                    { name: "Pending (Draft)", value: data.dailyReportsPending },
-                  ]}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="value" fill="#10b981" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Team calendar placeholder */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Team Calendar</CardTitle>
-            <CardDescription>
-              Upcoming deadlines and report due dates
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-64 flex items-center justify-center">
-              <div className="text-center">
-                <Calendar className="h-12 w-12 text-slate-300 mx-auto mb-2" />
-                <p className="text-xs text-slate-500">Team calendar view</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -227,14 +181,7 @@ export default function SubAdminDashboard() {
                         style={{
                           width: `${
                             emp.tasksAssigned > 0
-                              ? Math.min(
-                                  Math.round(
-                                    (emp.reportsSubmitted /
-                                      Math.max(emp.tasksAssigned, 1)) *
-                                    100,
-                                  ),
-                                  100,
-                                )
+                              ? Math.round((emp.tasksCompleted / emp.tasksAssigned) * 100)
                               : 0
                           }%`,
                         }}
@@ -242,7 +189,7 @@ export default function SubAdminDashboard() {
                     </div>
                     <div className="flex justify-between mt-1 text-xs text-slate-500">
                       <span>{emp.tasksAssigned} tasks assigned</span>
-                      <span>{emp.reportsSubmitted} reports submitted</span>
+                      <span>{emp.tasksCompleted} completed</span>
                     </div>
                   </div>
                 ))

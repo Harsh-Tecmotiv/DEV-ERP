@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { WorkloadService } from "../workload/workload.service";
-import { Role, TaskStatus, DailyReportStatus, ProjectStatus } from "@erp/shared";
+import { Role, TaskStatus, ProjectStatus } from "@erp/shared";
 
 interface CurrentUser {
   id: string;
@@ -32,8 +32,6 @@ export class DashboardService {
       inProgressTasks,
       completedTasks,
       blockedTasks,
-      submittedReports,
-      draftReports,
     ] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.user.count({ where: { role: Role.EMPLOYEE } }),
@@ -44,21 +42,12 @@ export class DashboardService {
       this.prisma.task.count({ where: { status: TaskStatus.IN_PROGRESS } }),
       this.prisma.task.count({ where: { status: TaskStatus.COMPLETED } }),
       this.prisma.task.count({ where: { status: TaskStatus.BLOCKED } }),
-      this.prisma.dailyReport.count({ where: { status: DailyReportStatus.SUBMITTED } }),
-      this.prisma.dailyReport.count({ where: { status: DailyReportStatus.DRAFT } }),
     ]);
 
     // Employee-wise progress
     const employeeProgress = await this.prisma.user.findMany({
       where: { role: Role.EMPLOYEE, isActive: true },
-      include: {
-        _count: {
-          select: {
-            assignedTasks: true,
-            dailyReports: true,
-          },
-        },
-      },
+      include: { assignedTasks: { select: { status: true } } },
       take: 10,
     });
 
@@ -133,13 +122,11 @@ export class DashboardService {
       overdueTasks,
       projectStats,
       workloadOverview,
-      dailyReportsSubmitted: submittedReports,
-      dailyReportsPending: draftReports,
       employeeProgress: employeeProgress.map((e) => ({
         id: e.id,
         name: e.email,
-        tasksAssigned: e._count.assignedTasks,
-        reportsSubmitted: e._count.dailyReports,
+        tasksAssigned: e.assignedTasks.length,
+        tasksCompleted: e.assignedTasks.filter((t) => t.status === TaskStatus.COMPLETED).length,
       })),
       upcomingDeadlines: upcomingDeadlines.map((t) => ({
         id: t.id,
@@ -168,8 +155,6 @@ export class DashboardService {
       inProgressTasks,
       completedTasks,
       blockedTasks,
-      submittedReports,
-      draftReports,
     ] = await Promise.all([
       teamProfiles.length,
       this.prisma.task.count({ where: { assigneeId: { in: teamUserIds } } }),
@@ -185,22 +170,12 @@ export class DashboardService {
       this.prisma.task.count({
         where: { assigneeId: { in: teamUserIds }, status: TaskStatus.BLOCKED },
       }),
-      this.prisma.dailyReport.count({
-        where: { userId: { in: teamUserIds }, status: DailyReportStatus.SUBMITTED },
-      }),
-      this.prisma.dailyReport.count({
-        where: { userId: { in: teamUserIds }, status: DailyReportStatus.DRAFT },
-      }),
     ]);
 
     // Employee-wise progress for team
     const employeeProgress = await this.prisma.user.findMany({
       where: { id: { in: teamUserIds }, isActive: true },
-      include: {
-        _count: {
-          select: { assignedTasks: true, dailyReports: true },
-        },
-      },
+      include: { assignedTasks: { select: { status: true } } },
     });
 
     // Upcoming deadlines for team
@@ -291,13 +266,11 @@ export class DashboardService {
       pendingTasks,
       completedTasks,
       blockedTasks,
-      dailyReportsSubmitted: submittedReports,
-      dailyReportsPending: draftReports,
       employeeProgress: employeeProgress.map((e) => ({
         id: e.id,
         name: e.email,
-        tasksAssigned: e._count.assignedTasks,
-        reportsSubmitted: e._count.dailyReports,
+        tasksAssigned: e.assignedTasks.length,
+        tasksCompleted: e.assignedTasks.filter((t) => t.status === TaskStatus.COMPLETED).length,
       })),
       upcomingDeadlines: upcomingDeadlines.map((t) => ({
         id: t.id,
@@ -315,8 +288,6 @@ export class DashboardService {
       inProgressTasks,
       completedTasks,
       blockedTasks,
-      submittedReports,
-      draftReports,
     ] = await Promise.all([
       this.prisma.task.count({ where: { assigneeId: employeeId } }),
       this.prisma.task.count({
@@ -330,12 +301,6 @@ export class DashboardService {
       }),
       this.prisma.task.count({
         where: { assigneeId: employeeId, status: TaskStatus.BLOCKED },
-      }),
-      this.prisma.dailyReport.count({
-        where: { userId: employeeId, status: DailyReportStatus.SUBMITTED },
-      }),
-      this.prisma.dailyReport.count({
-        where: { userId: employeeId, status: DailyReportStatus.DRAFT },
       }),
     ]);
 
@@ -370,13 +335,6 @@ export class DashboardService {
       },
       orderBy: { dueDate: "asc" },
       take: 10,
-    });
-
-    // Recent notifications (mocked from recent activity)
-    const recentReports = await this.prisma.dailyReport.findMany({
-      where: { userId: employeeId },
-      orderBy: { updatedAt: "desc" },
-      take: 5,
     });
 
     let myProjects: Array<{
@@ -463,21 +421,10 @@ export class DashboardService {
       pendingTasks,
       completedTasks,
       blockedTasks,
-      dailyReportSubmissionStatus: {
-        submitted: submittedReports,
-        draft: draftReports,
-      },
       upcomingDeadlines: upcomingDeadlines.map((t) => ({
         id: t.id,
         title: t.title,
         dueDate: t.dueDate,
-      })),
-      recentNotifications: recentReports.map((r) => ({
-        id: r.id,
-        title: "Daily report submitted",
-        message: (r.content || "").substring(0, 100),
-        createdAt: r.createdAt,
-        read: false,
       })),
     };
   }

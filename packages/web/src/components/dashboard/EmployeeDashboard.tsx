@@ -6,7 +6,7 @@ import { StatCard } from "@/components/dashboard/StatCard";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { LayoutDashboard, Clock, CheckCircle2, AlertCircle, FileText, Bell } from "lucide-react";
+import { LayoutDashboard, Clock, CheckCircle2, AlertCircle } from "lucide-react";
 
 export default function EmployeeDashboard() {
   const navigate = useNavigate();
@@ -37,15 +37,13 @@ export default function EmployeeDashboard() {
   if (error) return <DashboardError error={error} />;
   if (!data) return <DashboardEmpty />;
 
-  const status = data.dailyReportSubmissionStatus || { submitted: 0, draft: 0 };
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">My Workspace</h1>
           <p className="text-slate-500">
-            Your assigned tasks, daily reports, and upcoming deadlines.
+            Your assigned tasks and upcoming deadlines.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -54,9 +52,6 @@ export default function EmployeeDashboard() {
           </Button>
           <Button variant="outline" size="sm" onClick={() => navigate("/calendar")}>
             Calendar
-          </Button>
-          <Button variant="default" size="sm" onClick={() => navigate("/daily-report")}>
-            Submit Daily Report
           </Button>
         </div>
       </div>
@@ -130,51 +125,6 @@ export default function EmployeeDashboard() {
           </CardContent>
         </Card>
 
-        {/* Daily report status */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Daily Report Status</CardTitle>
-            <CardDescription>
-              Your daily work update submission status
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col items-center justify-center text-center py-8">
-            <FileText className="h-12 w-12 text-slate-300 mb-3" />
-            <div className="text-2xl font-bold text-slate-900 mb-1">
-              {status.submitted} submitted
-            </div>
-            <p className="text-sm text-slate-500 mb-4">
-              {status.draft} draft report(s) pending submission
-            </p>
-            <div className="w-full bg-slate-200 rounded-full h-2">
-              <div
-                className="bg-primary-600 h-2 rounded-full"
-                style={{
-                  width: `${
-                    status.submitted + status.draft > 0
-                      ? Math.round(
-                          (status.submitted / (status.submitted + status.draft)) *
-                            100,
-                        )
-                      : 0
-                  }%`,
-                }}
-              />
-            </div>
-            <div className="flex justify-between mt-2 text-xs text-slate-500 w-full">
-              <span>Submission rate</span>
-              <span>
-                {status.submitted + status.draft > 0
-                  ? Math.round(
-                      (status.submitted / (status.submitted + status.draft)) *
-                        100,
-                    ) + "%"
-                  : "0%"}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
         {/* Upcoming deadlines */}
         <Card>
           <CardHeader>
@@ -206,41 +156,6 @@ export default function EmployeeDashboard() {
           </CardContent>
         </Card>
 
-        {/* Recent notifications */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Notifications</CardTitle>
-            <CardDescription>
-              Your recent activity and alerts
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {data.recentNotifications.length > 0 ? (
-                data.recentNotifications.map((notif: any) => (
-                  <div key={notif.id} className="flex items-start gap-3 p-3 rounded-lg border border-slate-200 bg-white">
-                    <Bell className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
-                    <div className="flex-1">
-                      <div className="text-sm font-medium text-slate-900">
-                        {notif.title || "Notification"}
-                      </div>
-                      <div className="text-xs text-slate-500">
-                        {notif.message || ""}
-                      </div>
-                      <div className="text-[10px] text-slate-400 mt-1">
-                        {new Date(notif.createdAt).toLocaleDateString()}
-                      </div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-center py-8 text-slate-400 text-sm">
-                  No recent notifications
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       {/* My Active Projects & Subtasks */}

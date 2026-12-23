@@ -59,7 +59,7 @@ export default function AdminDashboard() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Organization Dashboard</h1>
           <p className="text-slate-500">
-            Organization-wide overview of employees, tasks, and daily reports.
+            Organization-wide overview of employees, tasks, and projects.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -113,7 +113,7 @@ export default function AdminDashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Task distribution chart */}
         <Card>
           <CardHeader>
@@ -139,34 +139,6 @@ export default function AdminDashboard() {
                   <Tooltip />
                   <Legend />
                   <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Daily reports trend */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Daily Reports</CardTitle>
-            <CardDescription>
-              Submitted vs pending reports
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={[
-                    { name: "Submitted", value: data.dailyReportsSubmitted },
-                    { name: "Pending (Draft)", value: data.dailyReportsPending },
-                  ]}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="value" fill="#10b981" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -224,14 +196,14 @@ export default function AdminDashboard() {
                   <tr className="border-b border-slate-200">
                     <th className="text-left px-4 py-3 text-xs font-medium text-slate-400 uppercase">Employee</th>
                     <th className="text-right px-4 py-3 text-xs font-medium text-slate-400 uppercase">Tasks</th>
-                    <th className="text-right px-4 py-3 text-xs font-medium text-slate-400 uppercase">Reports</th>
+                    <th className="text-right px-4 py-3 text-xs font-medium text-slate-400 uppercase">Done</th>
                     <th className="text-right px-4 py-3 text-xs font-medium text-slate-400 uppercase">Progress</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.employeeProgress.length > 0 ? (
                     data.employeeProgress.map((emp: any) => {
-                      const progress = emp.tasksAssigned > 0 ? Math.round((emp.reportsSubmitted / Math.max(emp.tasksAssigned, 1)) * 100) : 0;
+                      const progress = emp.tasksAssigned > 0 ? Math.round((emp.tasksCompleted / emp.tasksAssigned) * 100) : 0;
                       return (
                         <tr key={emp.id} className="border-b border-slate-100 hover:bg-slate-50">
                           <td className="px-4 py-3">
@@ -246,7 +218,7 @@ export default function AdminDashboard() {
                             {emp.tasksAssigned}
                           </td>
                           <td className="px-4 py-3 text-right text-sm text-slate-900">
-                            {emp.reportsSubmitted}
+                            {emp.tasksCompleted}
                           </td>
                           <td className="px-4 py-3 text-right">
                             <div className="w-full bg-slate-200 rounded-full h-2">
