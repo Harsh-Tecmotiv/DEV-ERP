@@ -15,7 +15,7 @@ import {
 import { Check, Copy, Plus, Search, X } from "lucide-react";
 
 export default function UserManagementPage() {
-  const { hasRole } = useAuth();
+  const { hasRole, user } = useAuth();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -103,11 +103,18 @@ export default function UserManagementPage() {
           formRole === "EMPLOYEE" && selectedManager?.role === "SUB_ADMIN"
             ? selectedManager.id
             : null;
+        const original = items.find((item) => item.id === editingId);
+        // "Default" after having a manager means: report to me, the Admin
+        const reportingManagerId =
+          formManagerId === "" && original?.employeeProfile?.reportingManagerId
+            ? user?.id
+            : selectedManager?.id;
         await usersApi.update(editingId, {
-          role: formRole,
-          department: formDepartment.trim() || undefined,
+          // An Admin's role is not editable here
+          ...(original?.role === "ADMIN" ? {} : { role: formRole }),
+          department: formDepartment.trim(),
           // Unknown manager (list not loaded): leave the assignment untouched
-          ...(selectedManager ? { reportingManagerId: formManagerId, subAdminId } : {}),
+          ...(reportingManagerId ? { reportingManagerId, subAdminId } : {}),
         });
       } else {
         const invited = await authApi.inviteUser({

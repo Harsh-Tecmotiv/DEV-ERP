@@ -206,7 +206,7 @@ export class UsersService {
                 subAdminId: data.subAdminId,
               }),
               ...(data.department !== undefined && {
-                department: data.department,
+                department: data.department.trim() || null,
               }),
             },
           });
